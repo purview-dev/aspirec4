@@ -327,8 +327,9 @@ static class TechnologyCatalog
 	};
 
 	/// <summary>Executables that run a JavaScript app; a project they run is read for its framework.</summary>
-	static readonly HashSet<string> JavaScriptCommands = new(StringComparer.OrdinalIgnoreCase)
-	{
+	static readonly HashSet<string> JavaScriptCommands =
+	[
+		with(StringComparer.OrdinalIgnoreCase),
 		"node",
 		"npm",
 		"npx",
@@ -337,17 +338,18 @@ static class TechnologyCatalog
 		"bun",
 		"bunx",
 		"deno",
-	};
+	];
 
-	static readonly HashSet<string> PythonCommands = new(StringComparer.OrdinalIgnoreCase)
-	{
+	static readonly HashSet<string> PythonCommands =
+	[
+		with(StringComparer.OrdinalIgnoreCase),
 		"python",
 		"python3",
 		"py",
 		"uv",
 		"uvicorn",
 		"gunicorn",
-	};
+	];
 
 	/// <summary>
 	/// Project files read for their dependencies, keyed by path, so a regeneration does not re-read an
@@ -880,7 +882,7 @@ static class TechnologyCatalog
 		/// <summary>The names in a <c>package.json</c>'s dependencies, dev dependencies and peer dependencies.</summary>
 		public static ProjectPackages? FromPackageJson(string packageJson)
 		{
-			HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+			HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
 
 			try
 			{
@@ -930,7 +932,7 @@ static class TechnologyCatalog
 		/// </summary>
 		public static ProjectPackages? FromAssets(string json)
 		{
-			HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+			HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
 
 			try
 			{
@@ -981,7 +983,7 @@ static class TechnologyCatalog
 		/// </summary>
 		public static ProjectPackages? FromProjectFile(string xml)
 		{
-			HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+			HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
 
 			try
 			{
@@ -1038,7 +1040,7 @@ static class TechnologyCatalog
 		/// </summary>
 		public static ProjectPackages FromFileBasedApp(string source)
 		{
-			HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+			HashSet<string> names = [with(StringComparer.OrdinalIgnoreCase)];
 
 			foreach (var raw in source.Split('\n'))
 			{

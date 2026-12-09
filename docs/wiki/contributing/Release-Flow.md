@@ -33,7 +33,7 @@ job `needs` all of them, so **nothing is published unless each passes**:
 | **ER viewer** | `erd.yml` | yes | the interactive ER viewer and the Mermaid preview render, lay out, search and apply the presentation in Chromium (`just erd-check`, `just erd-mermaid-check`), against the model the sample AppHost writes |
 | **Local CLI runtimes** | `e2e-cli.yml` | no — slow; run it from the Actions tab when changing CLI support | the C# integration suite with the LikeC4 server on npm, pnpm, yarn, bun and deno (`just test-e2e-<runtime>`) |
 
-The C# AppHosts on both Aspire lines are covered by the solution's own integration tests in the steps
+The C# AppHosts are covered by the solution's own integration tests in the steps
 below. On GitHub Actions those suites fail rather than skip when Docker is unavailable
 (`RequiredEnvironment.DockerRequired`, overridable with `ASPIREC4_REQUIRE_DOCKER=false`), so a runner
 whose Docker has stopped cannot pass the gate by skipping.
@@ -89,8 +89,8 @@ The build must produce no `RS2000`–`RS2008` diagnostics.
 ## Public API baseline
 
 `AspireC4.Hosting` and `AspireC4.Hosting.EntityFrameworkCore` carry a
-`Microsoft.CodeAnalysis.PublicApiAnalyzers` baseline beside their project files. 13.6.5 is the first
-stable release, so its surface is the compatibility contract: removing or changing a listed symbol fails
+`Microsoft.CodeAnalysis.PublicApiAnalyzers` baseline beside their project files. The first stable release
+is the compatibility contract: removing or changing a listed symbol fails
 the build with `RS0017`, and adding an unlisted public symbol fails it with `RS0016`.
 
 1. A new public symbol is added to `PublicAPI.Unshipped.txt` as part of the change that introduces it.

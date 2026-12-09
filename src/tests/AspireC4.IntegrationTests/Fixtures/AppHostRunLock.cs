@@ -5,11 +5,10 @@ namespace Aspire.Hosting.AspireC4.Fixtures;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>just test</c> runs every test project at once, and there are two integration suites: this one on
-/// the Aspire 17 TestAppHost and AspireC4.Aspire13.IntegrationTests on TestAppHost.Aspire13. Each
-/// AppHost starts about eight containers. Two at once on a developer machine left Postgres health
-/// checks failing and resources short of Running within the startup timeout, failing both suites, while
-/// either alone passes.
+/// <c>just test</c> runs every test project at once, and the integration suite starts two sample
+/// AppHosts (<c>TestAppHost</c> and <c>TestAppHost.ErdOnly</c>). Each starts several containers. Two at
+/// once on a developer machine left Postgres health checks failing and resources short of Running
+/// within the startup timeout, while either alone passes.
 /// </para>
 /// <para>
 /// The lock is an exclusively opened file (<see cref="FileShare.None"/>, which .NET enforces with

@@ -5,7 +5,7 @@ using Aspire.Hosting.AspireC4.EntityFrameworkCore.ApplicationModel;
 
 namespace Aspire.Hosting;
 
-public sealed class AspireC4EfResourceBuilderExtensionsTests
+public sealed partial class AspireC4EfResourceBuilderExtensionsTests
 {
 	// Helpers
 

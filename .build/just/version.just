@@ -11,15 +11,20 @@ current_version := if path_exists(version_file) == "true" { replace_regex(read(v
 version:
     echo "==> Current version: {{ GREEN }}{{ current_version }}{{ NORMAL }} (from {{ version_file }}, stamped into every build by Purview.BuildSdk)"
 
-# Bump one part of the version in package.json - major, minor or patch - resetting the parts after it
+# Bump the version in package.json - major, minor, patch, pre or release
 #
 #   just bump minor              # 2.0.1 -> 2.1.0
+#   just bump minor --pre rc     # 2.0.1 -> 2.1.0-rc.1
+#   just bump pre                # 2.1.0-rc.1 -> 2.1.0-rc.2; 2.0.1 -> 2.0.2-prerelease.1
+#   just bump pre --pre beta     # 2.1.0-rc.2 -> 2.1.0-beta.1
+#   just bump release            # 2.1.0-rc.2 -> 2.1.0
 #   just bump patch --dry-run    # print the new version, write nothing
 #
-# A pre-release suffix is dropped. Requires Bun. Afterwards it runs `_after-bump`, which does nothing
-# unless the root Justfile overrides it to refresh whatever else pins the version.
-[doc('Bump one part of the version in package.json - major, minor or patch - resetting the parts after it')]
-[arg("part", pattern="major|minor|patch")]
+# major, minor and patch reset the parts after the one bumped and drop a pre-release suffix unless
+# --pre names a new one. Requires Bun. Afterwards it runs `_after-bump`, which does nothing unless
+# the root Justfile overrides it to refresh whatever else pins the version.
+[doc('Bump the version in package.json - major, minor, patch, pre or release')]
+[arg("part", pattern="major|minor|patch|pre|release")]
 [group('Version')]
 bump part *args: && _after-bump
     bun "{{ source_directory() / 'bump-version.ts' }}" "{{ part }}" "{{ version_file }}" {{ args }}

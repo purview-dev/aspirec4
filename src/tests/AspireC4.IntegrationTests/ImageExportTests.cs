@@ -502,7 +502,7 @@ public sealed class ImageExportTests
 		public IDisposable? BeginScope<TState>(TState state)
 			where TState : notnull => null;
 
-		public bool IsEnabled(LogLevel logLevel) => true;
+		public bool IsEnabled(LogLevel _) => true;
 
 		public void Log<TState>(
 			LogLevel logLevel,

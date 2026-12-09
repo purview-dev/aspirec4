@@ -5,7 +5,7 @@ This guide walks through installing AspireC4 and generating your first live arch
 ## Prerequisites
 
 - **The .NET 11 SDK** to build the AppHost, which can target `net10.0` or `net11.0`. An older SDK skips AspireC4's source generator.
-- **Aspire 13.6.5 or later**, on the 13 line (an `Aspire.AppHost.Sdk` AppHost) or 17 and later (a `Microsoft.NET.Sdk` AppHost referencing `Aspire.Hosting.AppHost`). One package serves both; see [Requirements](Requirements.md#aspire).
+- **Aspire 17 or later** — a `Microsoft.NET.Sdk` AppHost referencing `Aspire.Hosting.AppHost`. Aspire 13 is out of support and is not built or tested against; see [Requirements](Requirements.md#aspire).
 - **Docker** is used by default to run the LikeC4 sidecar container.
 - Optional: a local Node.js CLI runtime (`npx`, `pnpm`, `yarn`, `bun`, or `deno`) if you call `.WithLocalCLI()`.
 
@@ -58,6 +58,21 @@ Open the Aspire dashboard and select the `aspirec4` resource (or its **View Like
 > **Upgrading an existing AppHost?** 17.0 adds Aspire 17 and renames a few TypeScript binding calls; from
 > an older release, generated output also moved under `./.aspirec4/`, and `WithLegacyLayout()` keeps the
 > old paths and dashboard rows. See [Migration](Migration.md).
+
+## What you get
+
+The architecture diagram is the base: drawn from the Aspire resource graph, with each resource's kind,
+technology, relationships, groups and live state. The optional **Entity Framework Core ER diagram** sits
+beside it, built from your `DbContext` types and linked from the architecture diagram — see
+[Entity Framework Core ER Diagrams](Entity-Framework-Diagrams.md).
+
+| Architecture diagram (`AddAspireC4()`) | ER diagram (`WithEntityFrameworkDiagram()`) |
+| --- | --- |
+| ![AspireC4 architecture diagram of the sample AppHost, with a local dev group and labelled relationships](https://raw.githubusercontent.com/purview-dev/aspirec4/main/docs/images/screenshots/architecture-diagram.png) | ![AspireC4 interactive ER diagram of the sample AppHost, with one group per DbContext, key badges and crow's-foot relationship edges](https://raw.githubusercontent.com/purview-dev/aspirec4/main/docs/images/screenshots/entity-framework-er-diagram.png) |
+
+Both are captured from the sample AppHost in the repository. Every view is also exported to
+`./.aspirec4/images/` on startup — a PNG per architecture view, and SVG and PNG for the ER diagram —
+which is the quickest way to see your own result without opening the dashboard.
 
 ## Customize the diagram
 

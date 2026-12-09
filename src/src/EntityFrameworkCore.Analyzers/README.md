@@ -41,7 +41,7 @@ metadata read it needs no documentation file. See
   output. The generated `[assembly: AspireC4EfModel]` attribute is compiled into your own assembly, which
   the AppHost then reads.
 - **The .NET 11 SDK** to build the project. A source generator runs inside the compiler, and this one
-  is built against Roslyn 5.9 — the project's target framework has no bearing on it. An older SDK
+  is built against Roslyn 5.12 — the project's target framework has no bearing on it. An older SDK
   reports `CS9057` and skips the generator, so the ER diagram falls back to the approximate metadata
   read. See the
   [requirements page](https://purview.dev/docs/aspirec4/requirements/#the-compiler-floor-net-11-sdk).

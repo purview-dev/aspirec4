@@ -147,6 +147,9 @@ public static class AspireC4DistributedApplicationBuilderExtensions
 			.AddResource(aspirec4Resource)
 			.ExcludeFromLikeC4()
 			.ExcludeFromManifest()
+			// Aspire 17's human-readable type label: the row reads "AspireC4 architecture diagram"
+			// rather than "Container".
+			.WithResourceTypeDisplayName("AspireC4 architecture diagram")
 			.WithInitialState(
 				new CustomResourceSnapshot
 				{

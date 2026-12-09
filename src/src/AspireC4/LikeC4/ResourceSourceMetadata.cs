@@ -81,7 +81,7 @@ static class ResourceSourceMetadata
 	{
 		ArgumentNullException.ThrowIfNull(resources);
 
-		Dictionary<string, IReadOnlyList<LikeC4Metadata>> result = new(StringComparer.OrdinalIgnoreCase);
+		Dictionary<string, IReadOnlyList<LikeC4Metadata>> result = [with(StringComparer.OrdinalIgnoreCase)];
 		foreach (var resource in resources)
 		{
 			if (result.ContainsKey(resource.Name))
@@ -435,7 +435,7 @@ static class ResourceSourceMetadata
 		try
 		{
 			// Materialised so an I/O failure is caught here rather than part-way through enumeration.
-			return File.Exists(path) ? File.ReadAllLines(path).Select(line => line.Trim()).ToArray() : [];
+			return File.Exists(path) ? [.. File.ReadAllLines(path).Select(line => line.Trim())] : [];
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{

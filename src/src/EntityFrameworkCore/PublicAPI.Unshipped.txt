@@ -1,1 +1,2 @@
 #nullable enable
+static Aspire.Hosting.AspireC4EfResourceBuilderExtensions.AddAspireC4EntityFramework(this Aspire.Hosting.IDistributedApplicationBuilder! builder, int? port = null, System.Action<Aspire.Hosting.AspireC4.EntityFrameworkCore.AspireC4EfDiagramOptions!>? configure = null) -> Aspire.Hosting.ApplicationModel.IResourceBuilder<Aspire.Hosting.AspireC4.EntityFrameworkCore.ApplicationModel.AspireC4EfResource!>!

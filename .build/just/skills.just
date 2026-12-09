@@ -1,4 +1,4 @@
-# The agent-skill recipes: a thin wrapper over the standard skills CLI (`bun x skills@1` by default).
+# The agent-skill recipes: a thin wrapper over the standard skills CLI (`bun x skills` by default).
 #
 # The work is done by skills.mts, beside this file, which needs no .NET at all - no solution to
 # evaluate, no restore and no build - so a repository whose build is broken can still install the
@@ -30,7 +30,8 @@ skills-add source *args:
     echo "==> Installing skills from {{ BLUE }}{{ source }}{{ NORMAL }}"
     {{ _skills_run }} add {{ quote(source) }} --root "{{ justfile_directory() }}" {{ args }}
 
-# Restore every skill skills-lock.json records - how a fresh clone gets the repository's skills back
+# Re-install every skill skills-lock.json records, from its source - how a fresh clone gets the
+# repository's skills back, and how a source that has gained a skill brings it in
 [group('Agent Skills')]
 skills-install *args:
     {{ _skills_run }} install --root "{{ justfile_directory() }}" {{ args }}

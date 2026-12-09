@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Aspire.Hosting.AspireC4.ApplicationModel;
 using Aspire.Hosting.AspireC4.EntityFrameworkCore.Annotations;
 using Aspire.Hosting.AspireC4.EntityFrameworkCore.ApplicationModel;
 using Aspire.Hosting.AspireC4.EntityFrameworkCore.Models;
@@ -17,6 +18,11 @@ namespace Aspire.Hosting.AspireC4.EntityFrameworkCore.Lifecycle;
 /// resolves its resource with <c>OfType&lt;AspireC4Resource&gt;().FirstOrDefault()</c>, and keeping the
 /// two independent avoids disturbing that assumption.
 /// </remarks>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+	"Maintainability",
+	"CA1506:Avoid excessive class coupling",
+	Justification = "Like the LikeC4 hook, this class spans many resource types and state changes; the helpers it leans on are shared with that hook."
+)]
 sealed partial class AspireC4EfLifecycleHook(
 	IOptions<AspireC4EfDiagramOptions> options,
 	ResourceNotificationService resourceNotificationService,
@@ -47,6 +53,12 @@ sealed partial class AspireC4EfLifecycleHook(
 	/// </remarks>
 	IReadOnlyList<IResource> _contributors = [];
 
+	/// <summary>
+	/// Whether the LikeC4 architecture diagram is present, so the ER diagram only cross-links onto its
+	/// elements when there is one — a standalone ER diagram (<c>AddAspireC4EntityFramework()</c>) has none.
+	/// </summary>
+	bool _hasArchitectureDiagram;
+
 	/// <inheritdoc/>
 	public Task SubscribeAsync(
 		IDistributedApplicationEventing eventing,
@@ -69,6 +81,25 @@ sealed partial class AspireC4EfLifecycleHook(
 				if (resource is null)
 				{
 					return;
+				}
+
+				// Recorded so the cross-linking step knows whether there is an architecture diagram to
+				// link the ER diagram from — there is not when the ER diagram is standalone.
+				_hasArchitectureDiagram = evt.Model.Resources.OfType<AspireC4Resource>().Any();
+
+				// The outer diagram row carries the standard annotations; the hidden sidecar is what
+				// actually starts, so the explicit-start annotation has to move across before Aspire
+				// decides what to start. Done here because .WithExplicitStart() is called after
+				// WithEntityFrameworkDiagram() returns.
+				var explicitStart = AspireC4.Lifecycle.DiagramLifecycle.PropagateExplicitStart(
+					resource,
+					resource.InnerResource
+				);
+
+				if (explicitStart)
+				{
+					// Exporting shells out to d2 and can start a container; hold it back until started.
+					_exportDeferred = true;
 				}
 
 				// Added before the first write so the command is on the row from the outset, disabled
@@ -127,6 +158,20 @@ sealed partial class AspireC4EfLifecycleHook(
 						writesDiagram: false,
 						ct
 					);
+
+					// Start/Stop/Restart on the diagram row forward to the hidden sidecar, so the row
+					// that replaced the sidecar can still drive it. An explicitly-started diagram writes
+					// its diagram on demand rather than at launch.
+					AspireC4.Lifecycle.DiagramLifecycle.AddLifecycleCommands(
+						resource,
+						resource.InnerResource,
+						beforeStart: explicitStart ? _ => RunDeferredStartupAsync(evt.Model, resource, ct) : null
+					);
+
+					if (explicitStart)
+					{
+						_ = RunDeferredStartupOnStartAsync(evt.Model, resource, resource.InnerResource, ct);
+					}
 				}
 
 				// Hiding the diagram too leaves the URL cross-linked onto the contributing projects as
@@ -285,7 +330,9 @@ sealed partial class AspireC4EfLifecycleHook(
 		// the "on detected change" gate for export as well. Fire-and-forget: rendering an image shells
 		// out to d2, which must not sit between the application and its own startup.
 		// Never on publish, which generates its output and exits — see _isPublishMode.
-		if (ShouldExportImages(_options.ExportImages, efModel.Contexts.Count, _isPublishMode))
+		// Held back entirely until the diagram is started when it was registered with
+		// .WithExplicitStart() — see ExportAllowed.
+		if (ShouldExportImages(_options.ExportImages, efModel.Contexts.Count, _isPublishMode) && ExportAllowed)
 		{
 			// Resolved here rather than inside the export so the dashboard property published below is
 			// already correct; the export itself races the publish and could not be relied on for it.

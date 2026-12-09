@@ -394,7 +394,7 @@ public static class MermaidGenerator
 		}
 
 		var value = Convert.ToInt32(digits[..6], 16);
-		int Mix(int channel) => (int)Math.Round((channel * 0.15) + (255 * 0.85));
+		static int Mix(int channel) => (int)Math.Round((channel * 0.15) + (255 * 0.85));
 
 		return $"#{Mix((value >> 16) & 255):x2}{Mix((value >> 8) & 255):x2}{Mix(value & 255):x2}";
 	}

@@ -3,7 +3,7 @@ name: AppHosts
 # Builds and runs every polyglot sample AppHost (TypeScript, Go, Python) and asserts each draws the shared
 # sample architecture contract (src/tests/SharedTestingInfra/SampleAppHostContract.cs).
 #
-# The C# AppHosts (Aspire 17 and 13.6.5) are covered by the shared purview-build pipeline, which runs
+# The C# AppHosts are covered by the shared purview-build pipeline, which runs
 # their integration suites. It cannot run the polyglot ones: it installs no Aspire CLI, Bun, Go or uv,
 # so there AspireC4.AppHosts.IntegrationTests skips. This job installs them and sets
 # ASPIREC4_REQUIRE_APPHOSTS, which turns a missing tool into a failure, so the gate cannot pass by

@@ -29,8 +29,8 @@ Declare AspireC4, and the integrations it draws, in `aspire.config.json`:
 ```
 
 Replace `<version>` with the current [`AspireC4.Hosting` release on NuGet](https://www.nuget.org/packages/AspireC4.Hosting).
-The Aspire pins must be at least 13.6.5, the minimum in [Requirements](../Requirements.md#aspire); the sample,
-and the contract tests that run it, use Aspire 17, so that is the line a TypeScript AppHost is tested on. The
+The Aspire pins must be at least 17, the minimum in [Requirements](../Requirements.md#aspire); the sample,
+and the contract tests that run it, use Aspire 17. The
 repository sample points `AspireC4.Hosting` at `../../src/src/AspireC4/AspireC4.csproj`, so it exercises
 the local source instead of a published package.
 
@@ -97,11 +97,12 @@ regenerates the API. `.aspire/modules/aspire.mts` shows what is currently availa
 
 ## Entity Framework Core diagrams
 
-The ER diagram is an optional second diagram and is additive, exactly as in a C# AppHost:
-`addAspireC4()` is the base, and the ER diagram is added on top of it. The AppHost's language does not
-change what it reads: the ER diagram is built purely from .NET Entity Framework Core code, so it only
-ever draws the .NET project resources in the graph, never a Node.js service. Declare the package, and
-`Aspire.Hosting.Dotnet` to add the .NET project, then run `aspire restore`:
+The ER diagram is an optional diagram and can stand alone, exactly as in a C# AppHost: add it with
+`addAspireC4().withEntityFrameworkDiagram()`, or run it on its own with `addAspireC4EntityFramework()` — no
+architecture diagram. The AppHost's language does not change what it reads: the ER diagram is built purely
+from .NET Entity Framework Core code, so it only ever draws the .NET project resources in the graph, never
+a Node.js service. Declare the package, and `Aspire.Hosting.Dotnet` to add the .NET project, then run
+`aspire restore`:
 
 ```json
 {

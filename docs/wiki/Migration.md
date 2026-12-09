@@ -2,24 +2,27 @@
 
 ## 17.0 — Aspire 17, and polyglot API names that match C\#
 
-17.0 adds support for **Aspire 17** beside the Aspire 13 line. The Aspire minimum is unchanged, so an
-existing AppHost keeps working on Aspire 13 with no code change; [Requirements](Requirements.md#aspire)
-has both project shapes and when to use each.
+17.0 moves AspireC4 to **Aspire 17** as its only supported line. An AppHost already on Aspire 17 needs no
+code change; one still on Aspire 13 must upgrade Aspire itself first. [Requirements](Requirements.md#aspire)
+has the project shape.
 
 > [!IMPORTANT]
 > **C# AppHosts:** no C# API was renamed or removed. Read
 > [Check your connection references](#c-apphosts-check-your-connection-references) and
 > [Behaviour changes](#behaviour-changes); nothing else needs doing.
 >
+> **Still on Aspire 13?** This release drops it. `AspireC4.Hosting` now declares `Aspire.Hosting` 17.0.1, so
+> upgrade the AppHost to Aspire 17 **before** upgrading AspireC4 — there is no 13-compatible build of this
+> release.
+>
 > **TypeScript AppHosts:** several binding names changed. Rename the calls below and run `aspire restore`.
 
 ### Moving a C# AppHost to Aspire 17
 
-Optional — only when you upgrade Aspire itself. Aspire 17 obsoletes `Aspire.AppHost.Sdk` (`ASPIRE012`):
-the AppHost becomes a plain `Microsoft.NET.Sdk` project that references `Aspire.Hosting.AppHost`, and
-projects are added with `AddDotnetProject(name, path)`, with `AddProject<>` now obsolete. AspireC4 reads
-both kinds of project resource, so its calls do not change. See
-[Requirements](Requirements.md#aspire) for the project file.
+Aspire 17 obsoletes `Aspire.AppHost.Sdk` (`ASPIRE012`): the AppHost becomes a plain `Microsoft.NET.Sdk`
+project that references `Aspire.Hosting.AppHost`. Add .NET projects with `AddDotnetProject(name, path)`;
+the older `AddProject<Projects.X>(...)` and `AddProject(name, path)` still work. AspireC4's calls do not
+change. See [Requirements](Requirements.md#aspire) for the project file.
 
 ### Polyglot API names now match C\#
 

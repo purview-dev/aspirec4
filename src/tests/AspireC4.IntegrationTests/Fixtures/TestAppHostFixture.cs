@@ -5,13 +5,8 @@ using Aspire.Hosting.Publishing;
 using Aspire.Hosting.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-// AspireC4.Aspire13.IntegrationTests compiles this suite with ASPIRE13 defined, against the Aspire 13
-// copy of the sample AppHost; everything else is identical.
-#if ASPIRE13
-using SampleAppHost = Projects.TestAppHost_Aspire13;
-#else
+// The sample AppHost this fixture starts. (ErdOnlyAppHostFixture starts TestAppHost_ErdOnly separately.)
 using SampleAppHost = Projects.TestAppHost;
-#endif
 
 namespace Aspire.Hosting.AspireC4.Fixtures;
 
@@ -215,6 +210,62 @@ public sealed class TestAppHostFixture : TUnit.Aspire.AspireFixture<SampleAppHos
 		return [];
 	}
 
+	/// <summary>The names of the commands a resource offers on its dashboard row.</summary>
+	/// <remarks>
+	/// Read from the resource's annotations rather than from a snapshot: the commands are added by the
+	/// lifecycle hook at startup, and the annotations are what the dashboard turns into actions.
+	/// </remarks>
+	public IReadOnlyList<string> GetCommandNames(string resourceName) =>
+		GetResource(resourceName)?.Annotations.OfType<ResourceCommandAnnotation>().Select(a => a.Name).ToList() ?? [];
+
+	/// <summary>
+	/// Waits for a resource to reach an expected state, so an aggregate that settles after startup can
+	/// be asserted without racing the first notification.
+	/// </summary>
+	/// <returns>The last observed state, whether or not it matched <paramref name="expected"/>.</returns>
+	public async Task<string?> WaitForResourceStateAsync(
+		string resourceName,
+		string expected,
+		CancellationToken cancellationToken
+	)
+	{
+		if (_app is null)
+		{
+			return null;
+		}
+
+		var notifications = _app.Services.GetRequiredService<ResourceNotificationService>();
+
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		cts.CancelAfter(TimeSpan.FromSeconds(30));
+
+		string? last = null;
+
+		try
+		{
+			await foreach (var evt in notifications.WatchAsync(cts.Token))
+			{
+				if (!evt.Resource.Name.Equals(resourceName, StringComparison.OrdinalIgnoreCase))
+				{
+					continue;
+				}
+
+				last = evt.Snapshot.State?.Text;
+
+				if (last == expected)
+				{
+					return last;
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			// Fall through: the resource never reported the expected state.
+		}
+
+		return last;
+	}
+
 	/// <summary>Finds a resource in the running application model, so tests can inspect annotations.</summary>
 	public IResource? GetResource(string resourceName) =>
 		_app
@@ -353,6 +404,47 @@ public sealed class TestAppHostFixture : TUnit.Aspire.AspireFixture<SampleAppHos
 		return value;
 	}
 
+	/// <summary>
+	/// Reads the human-readable resource type label the dashboard shows on a resource's row, waiting until
+	/// the resource reaches Running.
+	/// </summary>
+	/// <remarks>
+	/// Populated from Aspire 17's <c>WithResourceTypeDisplayName</c>; it falls back to the raw
+	/// <c>ResourceType</c> when unset.
+	/// </remarks>
+	public async Task<string?> GetResourceTypeDisplayNameAsync(string resourceName, CancellationToken cancellationToken)
+	{
+		if (_app is null)
+			return null;
+
+		var notifications = _app.Services.GetRequiredService<ResourceNotificationService>();
+
+		using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		cts.CancelAfter(TimeSpan.FromSeconds(30));
+
+		string? value = null;
+
+		try
+		{
+			await foreach (var evt in notifications.WatchAsync(cts.Token))
+			{
+				if (!evt.Resource.Name.Equals(resourceName, StringComparison.OrdinalIgnoreCase))
+					continue;
+
+				value = evt.Snapshot.ResourceTypeDisplayName;
+
+				if (evt.Snapshot.State?.Text == KnownResourceStates.Running)
+					return value;
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			// Fall through: the resource never reached Running.
+		}
+
+		return value;
+	}
+
 	/// <summary>Directory containing the copied image aliases (svg/png assets).</summary>
 	public string ImagesDirectory => Path.Combine(AppContext.BaseDirectory, "likec4", "images");
 
@@ -379,7 +471,7 @@ public sealed class TestAppHostFixture : TUnit.Aspire.AspireFixture<SampleAppHos
 	/// <summary>
 	/// Three minutes rather than TUnit.Aspire's 60 seconds. <c>just test</c> runs every test project at once,
 	/// so the sample's eight containers start while the unit suites load the machine; Postgres has been seen
-	/// still unhealthy at 60 seconds and failing the whole Aspire 13 suite, then healthy on a rerun.
+	/// still unhealthy at 60 seconds and failing the whole suite, then healthy on a rerun.
 	/// </summary>
 	protected override TimeSpan ResourceTimeout => TimeSpan.FromMinutes(3);
 

@@ -368,7 +368,7 @@ static class XmlDocumentationText
 	/// <summary>Reads every <c>&lt;member&gt;</c> from a compiler-generated documentation file.</summary>
 	static Dictionary<string, XElement> Load(string path)
 	{
-		Dictionary<string, XElement> members = new(StringComparer.Ordinal);
+		Dictionary<string, XElement> members = [with(StringComparer.Ordinal)];
 
 		try
 		{

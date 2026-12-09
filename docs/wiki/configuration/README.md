@@ -59,6 +59,10 @@ builder.AddAspireC4(options =>
 | `TechnologyOverrides` | `[]` | App-wide rules naming the technology (and optionally the icon) for every resource matched by package, resource type or container image. They are checked before the built-in catalogue. See [Overriding it](../Generated-Output.md#overriding-it). |
 | `ConfigFileMetadata` | `{}` | Additional metadata included in the generated `likec4.config.json`. |
 
+To control the diagram from the dashboard — **Start**/**Stop**/**Restart** on each row and opting out of
+starting at launch with `WithExplicitStart()` — see
+[Dashboard Integration](../Dashboard-Integration.md#starting-stopping-and-restarting-the-diagrams).
+
 ## Fluent methods
 
 Every property has a corresponding fluent `With*` method, for example:

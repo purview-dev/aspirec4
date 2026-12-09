@@ -244,7 +244,12 @@ sealed partial class AspireC4EfLifecycleHook
 
 		foreach (var contributor in contributors)
 		{
-			ApplyArchitectureDiagramLink(contributor, url);
+			// Only the combined diagram links the ER diagram from an architecture element; a standalone
+			// ER diagram has no architecture model to attach the link to.
+			if (_hasArchitectureDiagram)
+			{
+				ApplyArchitectureDiagramLink(contributor, url);
+			}
 
 			await resourceNotificationService
 				.PublishUpdateAsync(contributor, snapshot =>

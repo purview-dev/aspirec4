@@ -3,8 +3,10 @@ name: purview-aspirec4-configuration
 description: >-
   Use when tuning AspireC4DiagramOptions - the view and title settings, output directory and
   generated file, the LikeC4 container tag and HMR, icon inference, Aspire metadata injection and
-  dashboard links, run-state tags and styles, additional DSL files and image aliases, exporting the
-  views as images on startup, and the security note on embedding the Aspire token. Also use when
+  dashboard links, the dashboard row lifecycle (Start/Stop/Restart and Start All/Stop All/Restart All
+  with WithExplicitStart) and row type labels, run-state tags and styles, additional DSL files and image
+  aliases, exporting the views as images on startup, and the security note on embedding the Aspire token.
+  Also use when
   deciding what to put in .gitignore for .aspirec4/ (nothing - AspireC4 writes its own), when generated
   files change on every run, or when adding hand-written LikeC4 files in likec4-extensions/.
 metadata:
@@ -101,6 +103,29 @@ says why. Pin `ContainerImageTag` to skip it.
 > token grants the same access as a browser session, and it is written **into the diagram file**,
 > which may be shared or committed. Keep it off for normal development, and if you do enable it,
 > consider excluding the generated file from source control.
+
+### Starting, stopping and restarting the diagrams
+
+Each visible row carries **Start**, **Stop** and **Restart** that forward to the hidden sidecar, and the
+shared `aspirec4` parent row offers **Start All** / **Stop All** / **Restart All** that drive every diagram
+beneath it. The parent's own state is the aggregate of its children's: it stays **Running** while any
+diagram beneath it is up, and only reads as stopped once every one of them has stopped. Its actions follow
+the children too — **Start All** is offered while any diagram is down, **Stop All** and **Restart All**
+while any is up — so a single stopped diagram can be restarted from the parent row. The rows read with a
+human-readable type label — **AspireC4 architecture diagram**, **AspireC4 ER diagram**, and **AspireC4
+diagrams** for the parent — rather than the raw resource type.
+
+`AddAspireC4()` starts the LikeC4 server with the application. To make the diagram opt-in, call the standard
+Aspire `WithExplicitStart()` on the returned builder:
+
+```csharp
+builder.AddAspireC4().WithExplicitStart();
+```
+
+AspireC4 moves the annotation to the sidecar and defers the launch-time work — the LikeC4 version probe and
+the image export — until the diagram is started, so an explicitly-started diagram costs nothing at launch.
+`WithExplicitStart()` works the same way on the ER diagram (`WithEntityFrameworkDiagram()` and the
+standalone `AddAspireC4EntityFramework()`); the AppHost CLI can start any of them too.
 
 ## Icons, metadata and state
 

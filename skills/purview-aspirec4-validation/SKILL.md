@@ -23,7 +23,7 @@ fluent API.
 
 ## The generator needs the .NET 11 SDK
 
-The generator runs inside the compiler and is built against Roslyn 5.9, so the AppHost must be built
+The generator runs inside the compiler and is built against Roslyn 5.12, so the AppHost must be built
 with the **.NET 11 SDK**, even when it targets `net10.0`. The target framework has no bearing on it.
 On an older compiler (a .NET 10 SDK, or an IDE bundling an older Roslyn) the build reports `CS9057`
 (*the analyzer assembly references a newer version of the compiler*) and the generator does not run:

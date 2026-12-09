@@ -6,10 +6,9 @@ Adds a live **ER diagram of your Entity Framework Core `DbContext` types** to an
 [Aspire](https://learn.microsoft.com/en-us/dotnet/aspire/) AppHost, alongside the
 [AspireC4](https://www.nuget.org/packages/AspireC4.Hosting) architecture diagram and linked from it.
 
-It is **optional and additive**: the architecture diagram from `AddAspireC4()` is always the base, and
-`WithEntityFrameworkDiagram()` adds the ER diagram beside it. You can run the architecture diagram on its
-own without this package; there is no way to have the ER diagram without it, because the extension hangs
-off the builder `AddAspireC4()` returns.
+It is **optional**, and can stand alone: add it beside the architecture diagram with
+`WithEntityFrameworkDiagram()`, or run it on its own with `AddAspireC4EntityFramework()` — see
+[Running the ER diagram on its own](#running-the-er-diagram-on-its-own).
 
 You install it in the **AppHost** and call one method. Your service projects need no changes.
 
@@ -21,7 +20,7 @@ You install it in the **AppHost** and call one method. Your service projects nee
   also needs the .NET 11 SDK in the project it is added to, and the optional
   [`AspireC4.EntityFrameworkCore.ModelDump`](https://www.nuget.org/packages/AspireC4.EntityFrameworkCore.ModelDump)
   tool runs on the build machine's latest .NET runtime (10 or later).
-- An Aspire 13.6.5+ AppHost already using [`AspireC4.Hosting`](https://www.nuget.org/packages/AspireC4.Hosting)
+- An Aspire 17+ AppHost already using [`AspireC4.Hosting`](https://www.nuget.org/packages/AspireC4.Hosting)
   (this package depends on it, so installing this one brings it in).
 - The projects that own your `DbContext` types are registered in the AppHost with
   `AddProject<Projects.X>(...)`.
@@ -116,6 +115,30 @@ primitives or value objects (one `json` column), enums by their underlying type,
 EF's shadow foreign key when only the principal declares a collection. The full rules are in the
 [Value objects, enums and unions](https://purview.dev/docs/aspirec4/entity-framework-diagrams/#value-objects-enums-and-unions)
 guide.
+
+## Running the ER diagram on its own
+
+The ER diagram does not need the LikeC4 architecture diagram. When the schema is all you want, call
+`AddAspireC4EntityFramework()` instead of `AddAspireC4().WithEntityFrameworkDiagram()`:
+
+```csharp
+var builder = DistributedApplication.CreateBuilder(args);
+
+builder.AddAspireC4EntityFramework();
+
+builder.AddProject<Projects.Orders_Api>("orders-api");
+
+builder.Build().Run();
+```
+
+That starts the ER diagram and its viewer sidecar and nothing else: no LikeC4 server, no `.c4` model, no
+architecture-diagram resource. The dashboard shows the single **`aspirec4-er`** row — there is no shared
+parent, because a parent exists only to group the two diagrams. Everything in this README — renderers,
+options, context filters, styling and image export — applies unchanged.
+
+The two entry points are alternatives; registering the ER diagram both ways throws. `WithLocalD2CLI()` is a
+convenience on the architecture builder only, so a standalone diagram that uses the `D2` renderer sets
+`Renderer = ErdRenderer.D2` and `D2Command = "d2"` in the callback instead.
 
 ## Screenshots
 

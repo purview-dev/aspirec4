@@ -17,8 +17,6 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<AspireUseCliBundle>true</AspireUseCliBundle>
 		<NoWarn>$(NoWarn);CA2234;</NoWarn>
-		<!-- Runs on the Aspire 17 line; the libraries it references declare the 13.6.5 floor. -->
-		<UseAspireAppHostVersion>true</UseAspireAppHostVersion>
 	</PropertyGroup>
 
 	<ItemGroup>

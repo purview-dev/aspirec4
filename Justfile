@@ -37,11 +37,10 @@ init: ensure-tools restore
 test-unit *args:
     just test "/*/*/*/*[Category=Unit]" {{ args }}
 
-# Run integration tests only: the C# AppHost on both Aspire lines, then the polyglot AppHosts (Docker required)
+# Run integration tests only: the C# AppHosts, then the polyglot AppHosts (Docker required)
 [group('Build and Test')]
 test-integration configuration=build_configuration *args:
     dotnet test --project src/tests/AspireC4.IntegrationTests --configuration {{ configuration }} {{ args }}
-    dotnet test --project src/tests/AspireC4.Aspire13.IntegrationTests --configuration {{ configuration }} {{ args }}
     just test-apphosts {{ configuration }} {{ args }}
 
 # Run the TypeScript, Go and Python sample AppHosts against the shared sample contract. Tests whose

@@ -27,4 +27,14 @@ public sealed class AspireC4EfResource(string name) : Resource(name)
 	/// executable.
 	/// </summary>
 	public required IResource? InnerResource { get; set; }
+
+	/// <summary>
+	/// Whether the pre-13.6 layout was in force when the diagram was registered.
+	/// </summary>
+	/// <remarks>
+	/// Recorded on the resource because the layout is chosen by the architecture diagram in the combined
+	/// case, and by configuration on the standalone path — the ER code needs to know which without
+	/// reaching back to an <c>AspireC4Resource</c> that may not exist.
+	/// </remarks>
+	internal bool UsesLegacyLayout { get; init; }
 }

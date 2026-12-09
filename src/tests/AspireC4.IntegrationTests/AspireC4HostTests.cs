@@ -56,8 +56,8 @@ public sealed class AspireC4HostTests(Fixtures.TestAppHostFixture fixture)
 	)
 	{
 		// Arrange
-		// (app started by the shared fixture; data-service is AddProject on Aspire 13 and
-		// AddDotnetProject on 17, so both lines prove the project path is found)
+		// (app started by the shared fixture; data-service is added with AddDotnetProject, so this proves
+		// the project path is found)
 
 		// Act
 		var content = await File.ReadAllTextAsync(fixture.ModelPath, cancellationToken);
@@ -123,6 +123,29 @@ public sealed class AspireC4HostTests(Fixtures.TestAppHostFixture fixture)
 	}
 
 	[Test]
+	[Timeout(120_000)]
+	public async Task StartAsync_WithBothDiagrams_ShowsAHumanReadableTypeOnEachRow(CancellationToken cancellationToken)
+	{
+		// Aspire 17's WithResourceTypeDisplayName: each row reads as an AspireC4 diagram rather than
+		// the raw ResourceType ("Container" / "ERDiagram").
+		// Arrange
+		// (app started by the shared fixture)
+
+		// Act
+		var architecture = await fixture.GetResourceTypeDisplayNameAsync(AspireC4ResourceName, cancellationToken);
+		var er = await fixture.GetResourceTypeDisplayNameAsync("aspirec4-er", cancellationToken);
+		var group = await fixture.GetResourceTypeDisplayNameAsync(
+			AspireC4DistributedApplicationBuilderExtensions.AspireC4ResourceName,
+			cancellationToken
+		);
+
+		// Assert
+		await Assert.That(architecture).IsEqualTo("AspireC4 architecture diagram");
+		await Assert.That(er).IsEqualTo("AspireC4 ER diagram");
+		await Assert.That(group).IsEqualTo("AspireC4 diagrams");
+	}
+
+	[Test]
 	public async Task StartAsync_WithTheLatestTag_ShowsTheVersionTheContainerReports(
 		CancellationToken cancellationToken
 	)
@@ -138,7 +161,7 @@ public sealed class AspireC4HostTests(Fixtures.TestAppHostFixture fixture)
 		// Assert
 		await Assert.That(version).IsNotNull();
 		await Assert.That(version).IsNotEqualTo(LikeC4ServerResource.DefaultTag);
-		await Assert.That(System.Version.TryParse(version, out _)).IsTrue().Because($"'{version}' is not a version");
+		await Assert.That(Version.TryParse(version, out _)).IsTrue().Because($"'{version}' is not a version");
 	}
 
 	[Test]

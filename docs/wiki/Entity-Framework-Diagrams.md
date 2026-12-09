@@ -4,9 +4,10 @@
 of your Entity Framework Core `DbContext` types, hosted beside the architecture diagram and linked from
 it.
 
-It is **additive** — `AddAspireC4()` is always the base, and `WithEntityFrameworkDiagram()` adds the ER
-diagram to the builder it returns. You can run the architecture diagram on its own and never install this
-package; there is no way to run the ER diagram without the architecture diagram.
+It is **optional**, and can stand alone. Add it beside the architecture one with
+`AddAspireC4().WithEntityFrameworkDiagram()`, or on its own with `AddAspireC4EntityFramework()` — the ER
+diagram with no architecture diagram, no LikeC4 server and no `.c4` model. Run the architecture diagram on
+its own and never install this package, run both, or run the ER diagram alone.
 
 ![AspireC4 interactive ER diagram of the sample AppHost: five DbContext groups of tables with primary and foreign key badges and crow's-foot relationship edges](https://raw.githubusercontent.com/purview-dev/aspirec4/main/docs/images/screenshots/entity-framework-er-diagram.png)
 

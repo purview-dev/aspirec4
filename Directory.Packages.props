@@ -1,61 +1,42 @@
 <Project>
 	<!-- Version Settings -->
 	<PropertyGroup>
-		<RoslynCompilerVersion>5.9.0</RoslynCompilerVersion>
-		<RoslynAnalyzersVersion>5.9.0</RoslynAnalyzersVersion>
-		<TUnitVersion>1.83.0</TUnitVersion>
+		<RoslynCompilerVersion>5.12.0</RoslynCompilerVersion>
+		<RoslynAnalyzersVersion>5.12.0</RoslynAnalyzersVersion>
+		<TUnitVersion>1.90.6</TUnitVersion>
 		<PurviewSourceGenVersion>2.1.0</PurviewSourceGenVersion>
 		<PurviewTelemetryVersion>6.0.1</PurviewTelemetryVersion>
 		<!--
-			Two Aspire versions, on purpose:
-
-			- AspireVersion is the Aspire.Hosting floor the shipped libraries compile against and
-			  declare, so an AppHost on the Aspire 13 line (13.6.5+) and one on 17+ can both install
-			  them; NuGet lifts a 17 AppHost's graph to its own version. Only the shipped libraries
-			  reference Aspire.Hosting directly.
-			- AspireAppHostVersion is what this repository's own AppHost and tests run on: the sample
-			  AppHost and the integration tests exercise the 17 line, while the unit tests resolve the
-			  floor through their library references and so exercise the 13 line.
+			The Aspire line this repository builds against and runs on. Aspire 13 is out of support, so
+			there is a single version: the shipped libraries declare it and every AppHost, test and sample
+			resolves it. It is the single source of truth the polyglot samples are validated against.
 		-->
-		<AspireVersion>13.6.5</AspireVersion>
-		<AspireAppHostVersion>17.0.0</AspireAppHostVersion>
+		<AspireAppHostVersion>17.0.1</AspireAppHostVersion>
 		<PurviewContainersVersion>1.0.0-prerelease.14</PurviewContainersVersion>
-		<!--
-			Containers.Aspire follows the Aspire line, unlike Containers.Environment: .14 needs Aspire 17.
-			The Aspire 13 sample AppHost sets both this and AspireAppHostVersion in its .csproj; PackageVersion
-			items evaluate after every property, so a project's own value is the one used.
-		-->
-		<PurviewContainersAspireVersion>$(PurviewContainersVersion)</PurviewContainersAspireVersion>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<!--
-			Transitive pinning is on, so a project that runs on the 17 line (it references
-			Aspire.Hosting.AppHost or .Testing) sets UseAspireAppHostVersion=true in its .csproj; items
-			evaluate after every property, so the switch is seen here. Everything else pins the floor.
-		-->
-		<PackageVersion
-			Include="Aspire.Hosting"
-			Version="$(AspireVersion)"
-			Condition="'$(UseAspireAppHostVersion)' != 'true'"
-		/>
-		<PackageVersion
-			Include="Aspire.Hosting"
-			Version="$(AspireAppHostVersion)"
-			Condition="'$(UseAspireAppHostVersion)' == 'true'"
-		/>
+		<PackageVersion Include="Aspire.Hosting" Version="$(AspireAppHostVersion)" />
 		<!-- Environment has no Aspire dependency; Containers.Aspire is referenced by the sample AppHosts only. -->
 		<PackageVersion Include="Purview.Containers.Environment" Version="$(PurviewContainersVersion)" />
-		<PackageVersion Include="Purview.Containers.Aspire" Version="$(PurviewContainersAspireVersion)" />
+		<PackageVersion Include="Purview.Containers.Aspire" Version="$(PurviewContainersVersion)" />
 		<PackageVersion Include="Aspire.Hosting.AppHost" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.Dotnet" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.Testing" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.JavaScript" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.Azure.PostgreSQL" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.Azure.Redis" Version="$(AspireAppHostVersion)" />
-		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynCompilerVersion)" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="$(RoslynAnalyzersVersion)" />
+		<!--
+			Pulled only by the generator test projects (through the Roslyn workspaces the in-memory test
+			harness needs). Pinned to the same Roslyn version as everything else so the whole graph moves
+			together rather than restoring the workspaces at an older version than the compiler.
+		-->
+		<PackageVersion Include="Microsoft.CodeAnalysis.Common" Version="$(RoslynCompilerVersion)" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="$(RoslynCompilerVersion)" />
+		<PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.Common" Version="$(RoslynCompilerVersion)" />
 		<!--
 			Public-API baseline for the two shipped runtime packages. 13.6.5 is the first stable
 			release, so its surface is the compatibility contract: an accidental removal or signature
@@ -89,6 +70,6 @@
 		<PackageVersion Include="TUnit.Aspire" Version="$(TUnitVersion)" />
 		<PackageVersion Include="TUnit.Core" Version="$(TUnitVersion)" />
 		<PackageVersion Include="TUnit.Mocks" Version="$(TUnitVersion)" />
-		<PackageVersion Include="Purview.Skills.Testing" Version="2.1.0" />
+		<PackageVersion Include="Purview.Skills.Testing" Version="2.3.0" />
 	</ItemGroup>
 </Project>

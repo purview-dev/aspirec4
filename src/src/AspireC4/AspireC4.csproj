@@ -30,7 +30,7 @@
 			optional parameters. WithLink(string, string? = null) and WithLink(Uri, string? = null)
 			are the shipped preview shape and are exported to TypeScript as distinct fluent methods;
 			removing either, or splitting the optional parameter, is a public API change that would
-			also change the Aspire-generated TypeScript surface. The 13.6.5 baseline records the shape
+			also change the Aspire-generated TypeScript surface. The public-API baseline records the shape
 			instead, so it cannot change unnoticed.
 		-->
 		<NoWarn>$(NoWarn);RS0026</NoWarn>

@@ -4,7 +4,7 @@
     "language": "go"
   },
   "sdk": {
-    "version": "17.0.0"
+    "version": "17.0.1"
   },
   "profiles": {
     "https": {
@@ -16,10 +16,10 @@
     }
   },
   "packages": {
-    "Aspire.Hosting.Azure.PostgreSQL": "17.0.0",
-    "Aspire.Hosting.Azure.Redis": "17.0.0",
-    "Aspire.Hosting.Dotnet": "17.0.0",
-    "Aspire.Hosting.JavaScript": "17.0.0",
+    "Aspire.Hosting.Azure.PostgreSQL": "17.0.1",
+    "Aspire.Hosting.Azure.Redis": "17.0.1",
+    "Aspire.Hosting.Dotnet": "17.0.1",
+    "Aspire.Hosting.JavaScript": "17.0.1",
     "AspireC4.Hosting": "../../src/src/AspireC4/AspireC4.csproj",
     "AspireC4.Hosting.EntityFrameworkCore": "../../src/src/EntityFrameworkCore/EntityFrameworkCore.csproj"
   }
