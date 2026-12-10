@@ -52,6 +52,11 @@ jobs:
       - uses: purview-dev/build/actions/purview-release@main
         with:
           release-mode: NuGet
+          # The tests already passed on the pull request: the ruleset requires the branch to be up
+          # to date with main and "PR checks" to pass, and history is linear, so this commit's tree
+          # is the one they ran against. Re-running every project serially here, in one job,
+          # exceeds the timeout. Lint, pack and pack validation still run.
+          run-tests: false
           trusted-publishing: true
           # The nuget.org profile name, not the sign-in email.
           nuget-user: kieronlanning
