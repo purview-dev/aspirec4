@@ -53,3 +53,24 @@ jobs:
     uses: ./.github/workflows/erd.yml
     permissions:
       contents: read
+
+  # The one check branch protection requires. It needs every job above, so adding or renaming a job
+  # (or a matrix entry) never changes the required-checks list. `always()` makes it run, and fail,
+  # when a dependency fails or is cancelled: a skipped required check counts as passing.
+  checks:
+    name: PR checks
+    needs: [build, test, apphosts, erd]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Not every PR job succeeded: $failed"
+            exit 1
+          fi
