@@ -184,7 +184,7 @@ just pack             # Pack NuGet artifacts into artifacts/nuget/ (artifacts_fo
 
 The CI/CD pipeline is driven by the `Purview.Build` tool (`pipeline-*` recipes). GitHub workflows are:
 
-- `.github/workflows/pr.yml` — PR build + test against `main`, plus the `apphosts.yml` and `erd.yml` gates.
+- `.github/workflows/pr.yml` — PR build + pack, plus one test job per test project, against `main`, plus the `apphosts.yml` and `erd.yml` gates.
 - `.github/workflows/release.yml` — push to `main` triggers the release pipeline (`release-mode: NuGet`)
   once `apphosts.yml`, `erd.yml` and `e2e-cli.yml` pass.
 - `.github/workflows/apphosts.yml` — the TypeScript, Go and Python sample AppHosts against the contract.

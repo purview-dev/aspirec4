@@ -9,12 +9,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Lint, build, pack and validate the packages; the tests run in their own jobs below.
   build:
-    name: Build and test
+    name: Build
     uses: purview-dev/build/.github/workflows/purview-build.yml@main
     with:
+      run-tests: false
       run-pack: true
       validate-pack: true
+    secrets: inherit
+
+  # One job per test project, so the whole suite no longer shares a single job's timeout.
+  test:
+    name: Test ${{ matrix.project }}
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - AspireC4.UnitTests
+          - AspireC4.IntegrationTests
+          - SourceGenerators.UnitTests
+          - EntityFrameworkCore.UnitTests
+          - EntityFrameworkCore.Analyzers.UnitTests
+          - Repository.UnitTests
+    uses: purview-dev/build/.github/workflows/purview-build.yml@main
+    with:
+      test-projects: ${{ matrix.project }}
+      run-lint: false
+      run-pack: false
+      validate-pack: false
     secrets: inherit
 
   # The TypeScript, Go and Python sample AppHosts, which the shared pipeline cannot run.

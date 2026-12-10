@@ -305,7 +305,8 @@ Integration tests require Docker to be running. They pull `ghcr.io/likec4/likec4
 ### CI behaviour
 
 - Pull requests run the `PR` workflow (`.github/workflows/pr.yml`), which delegates to the `purview-dev/build`
-  reusable `purview-build.yml` to build and test the solution.
+  reusable `purview-build.yml` to build, lint and pack the solution, then runs one test job per test project
+  (a matrix) so the suite does not share a single job timeout.
 - A push to `main` triggers the release workflow — see [Release guide](#release-guide).
 
 ---
