@@ -3,7 +3,7 @@
 [![NuGet version](https://img.shields.io/nuget/v/AspireC4.Hosting.svg)](https://www.nuget.org/packages/AspireC4.Hosting)
 [![Release](https://github.com/purview-dev/aspirec4/actions/workflows/release.yml/badge.svg)](https://github.com/purview-dev/aspirec4/actions/workflows/release.yml)
 
-**AspireC4.Hosting** is an [Aspire](https://learn.microsoft.com/en-us/dotnet/aspire/) extension library that generates live [LikeC4](https://likec4.dev) diagrams from the Aspire resource graph.
+**AspireC4.Hosting** is an [Aspire](https://learn.microsoft.com/en-us/dotnet/aspire/) extension library that generates live [LikeC4](https://likec4.dev) diagrams from the Aspire resource graph — and, opt-in, a live **Entity Framework Core ER diagram** of your `DbContext` types beside it.
 
 **Documentation:** [AspireC4 documentation](https://purview.dev/docs/aspirec4/)
 
@@ -25,9 +25,11 @@ architecture diagram and owns the dashboard integration. Everything else hangs o
 
 - **Architecture only** (the common case): install `AspireC4.Hosting` and call `AddAspireC4()`.
 - **Architecture and ER diagram**: additionally install `AspireC4.Hosting.EntityFrameworkCore` and call
-  `.WithEntityFrameworkDiagram()` on the builder `AddAspireC4()` returns. `WithEntityFrameworkDiagram()`
-  is an extension on `IResourceBuilder<AspireC4Resource>`, so the architecture diagram is always present
-  — the ER diagram is additive, never a replacement.
+  `.WithEntityFrameworkDiagram()` on the builder `AddAspireC4()` returns. The ER diagram is additive: the
+  two nest under one `aspirec4` dashboard row, and the architecture diagram links to the ER diagram.
+- **ER diagram only**: install `AspireC4.Hosting.EntityFrameworkCore` (it brings `AspireC4.Hosting` in)
+  and call `AddAspireC4EntityFramework()` — the ER diagram with no architecture diagram. This and
+  `.WithEntityFrameworkDiagram()` are alternatives, never both.
 - **ER diagram at full fidelity**: optionally add `AspireC4.EntityFrameworkCore` (to the project that
   declares the `DbContext`) and/or `AspireC4.EntityFrameworkCore.ModelDump` (to the project that owns
   the EF Core provider). Both are opt-in by package reference alone.
@@ -40,10 +42,10 @@ types to be registered as .NET project resources, with `AddProject<Projects.X>(.
 
 - **The .NET 11 SDK** to build. The AppHost itself can target `net10.0` or `net11.0`: the libraries
   ship both assets. The SDK requirement comes from the bundled source generators, which run inside the
-  compiler and are built against Roslyn 5.9. An older SDK reports `CS9057` and skips them, which
+  compiler and are built against Roslyn 5.12. An older SDK reports `CS9057` and skips them, which
   drops the `ASPIREC4xxx` validation and the `[LikeC4Registry]` types.
-- **Aspire 13.6.5 or later**, on the 13 line (an `Aspire.AppHost.Sdk` AppHost) or 17 and later (a
-  `Microsoft.NET.Sdk` AppHost referencing `Aspire.Hosting.AppHost`). One package serves both; see
+- **Aspire 17 or later** — a `Microsoft.NET.Sdk` AppHost referencing `Aspire.Hosting.AppHost`. Aspire 13
+  is out of support and is no longer built or tested against; see
   [Requirements](https://purview.dev/docs/aspirec4/requirements/#aspire).
 - **Docker** is used by default to run the LikeC4 sidecar container.
 - Optional: a local Node.js CLI runtime (`npx`, `pnpm`, `yarn`, `bun`, or `deno`) if you call `.WithLocalCLI()`.
@@ -61,8 +63,7 @@ Add AspireC4 to the AppHost project:
 dotnet add package AspireC4.Hosting
 ```
 
-The same package works on both supported Aspire lines, so the AppHost keeps whichever shape it already
-has. On **Aspire 17 and later** it is a `Microsoft.NET.Sdk` project (Aspire 17 obsoletes
+On **Aspire 17 and later** the AppHost is a `Microsoft.NET.Sdk` project (Aspire 17 obsoletes
 `Aspire.AppHost.Sdk`):
 
 ```xml
@@ -74,18 +75,7 @@ has. On **Aspire 17 and later** it is a `Microsoft.NET.Sdk` project (Aspire 17 o
 </Project>
 ```
 
-On the **Aspire 13 line** (13.6.5 or later) it stays an `Aspire.AppHost.Sdk` project:
-
-```xml
-<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
-  <ItemGroup>
-    <PackageReference Include="AspireC4.Hosting" />
-  </ItemGroup>
-</Project>
-```
-
-.NET projects are drawn the same way whether they are added with `AddProject<Projects.X>()` or
-Aspire 17's `AddDotnetProject(name, path)`, so moving an AppHost from 13 to 17 needs no AspireC4 change.
+.NET projects are added as project resources with `AddDotnetProject(name, path)`.
 
 ## Quick start
 
@@ -160,6 +150,26 @@ builder.AddAspireC4().WithLocalCLI();
 ```csharp
 builder.AddAspireC4(options => options.WithHideFromDashboard());
 ```
+
+### Start the diagram on demand
+
+Each diagram row carries **Start**, **Stop** and **Restart** that drive the hidden sidecar, and, when both
+diagrams are registered, the shared `aspirec4` parent row offers **Start All** / **Stop All** /
+**Restart All** that drive both. The rows read with a human-readable type label — `AspireC4 architecture
+diagram`, `AspireC4 ER diagram`, and `AspireC4 diagrams` for the parent.
+
+By default `AddAspireC4()` starts the LikeC4 server with the application. To make it opt-in, call the
+standard Aspire `WithExplicitStart()` on the returned builder:
+
+```csharp
+builder.AddAspireC4().WithExplicitStart();
+```
+
+AspireC4 moves the annotation to the sidecar and defers the launch-time work — the LikeC4 version probe and
+the image export — until the diagram is started, so an explicitly-started diagram costs nothing at launch.
+`WithExplicitStart()` applies the same way to the ER diagram (`WithEntityFrameworkDiagram()` and the
+standalone `AddAspireC4EntityFramework()`), and the AppHost CLI can start any of them too. See
+[Dashboard Integration](https://purview.dev/docs/aspirec4/dashboard-integration/).
 
 ### Disable HMR
 
@@ -274,8 +284,8 @@ Set `ContainerRuntimeCommand` to `podman` where that is the runtime Aspire itsel
 
 ## Upgrading to 17.0
 
-17.0 adds Aspire 17 support beside the Aspire 13 line, with the same Aspire minimum. C# AppHosts need no
-code change; TypeScript AppHosts rename a few binding calls (`withLinkNode` → `withLink` and others).
+17.0 moves AspireC4 to Aspire 17 as its only supported line. C# AppHosts need no code change; TypeScript
+AppHosts rename a few binding calls (`withLinkNode` → `withLink` and others).
 It also reports background failures on the dashboard and resolves the real LikeC4 version for the
 `latest` tag. The [Migration Guide](docs/wiki/Migration.md#170--aspire-17-and-polyglot-api-names-that-match-c)
 has the list.
@@ -352,9 +362,10 @@ icon. See [Generated Output](https://purview.dev/docs/aspirec4/generated-output/
 
 ## Entity Framework Core ER diagrams
 
-This is an **optional second diagram** on top of the architecture one: `AddAspireC4()` is always required,
-and `.WithEntityFrameworkDiagram()` adds the ER diagram to it. Install nothing else and you still get the
-architecture diagram; install this only where you want the schema view too.
+This is an **optional diagram**: add it beside the architecture one with
+`AddAspireC4().WithEntityFrameworkDiagram()`, or on its own with `AddAspireC4EntityFramework()` — the ER
+diagram with no architecture diagram. Install nothing else and you still get the architecture diagram;
+install this only where you want the schema view too.
 
 `AspireC4.Hosting.EntityFrameworkCore` adds a live ER diagram generated from your Entity Framework Core
 `DbContext` types, hosted alongside the architecture diagram and linked from it. The default `Interactive`
@@ -794,9 +805,9 @@ C#, in each language's spelling:
 ```json
 {
   "appHost": { "path": "apphost.mts", "language": "typescript/nodejs" },
-  "sdk": { "version": "17.0.0" },
+  "sdk": { "version": "17.0.1" },
   "packages": {
-    "Aspire.Hosting.JavaScript": "17.0.0",
+    "Aspire.Hosting.JavaScript": "17.0.1",
     "AspireC4.Hosting": "<version>"
   }
 }
@@ -816,7 +827,7 @@ await app.run();
 ```
 
 Replace `<version>` with the current `AspireC4.Hosting` release (the NuGet badge above); keep the Aspire pins
-at 13.6.5 or later. The samples point `AspireC4.Hosting` at the local project instead.
+at 17 or later. The samples point `AspireC4.Hosting` at the local project instead.
 
 What differs from a C# AppHost:
 
@@ -827,7 +838,10 @@ What differs from a C# AppHost:
 - **No compile-time registry validation**, because the AppHost does not compile C#.
 - **The ER diagram still reads only .NET EF Core projects**, added with `addDotnetProject`.
 
-All five sample AppHosts — C# on Aspire 17 and 13.6.5, TypeScript, Go and Python — build the same
+These, and every other capability, are tabled per implementation — with the exceptions — in the
+[feature support and proof matrix](https://purview.dev/docs/aspirec4/apphosts/#feature-support-and-proof-matrix).
+
+All four sample AppHosts — C#, TypeScript, Go and Python — build the same
 graph and are checked against one shared contract on every pull request and release
 (`just test-apphosts` runs the polyglot ones locally). See
 [AppHost languages](https://purview.dev/docs/aspirec4/apphosts/) for the comparison and the

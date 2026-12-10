@@ -9,12 +9,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Lint, build, pack and validate the packages; the tests run in their own jobs below.
   build:
-    name: Build and test
+    name: Build
     uses: purview-dev/build/.github/workflows/purview-build.yml@main
     with:
+      run-tests: false
       run-pack: true
       validate-pack: true
+    secrets: inherit
+
+  # One job per test project, so the whole suite no longer shares a single job's timeout.
+  test:
+    name: Test ${{ matrix.project }}
+    strategy:
+      fail-fast: false
+      matrix:
+        project:
+          - AspireC4.UnitTests
+          - AspireC4.IntegrationTests
+          - SourceGenerators.UnitTests
+          - EntityFrameworkCore.UnitTests
+          - EntityFrameworkCore.Analyzers.UnitTests
+          - Repository.UnitTests
+    uses: purview-dev/build/.github/workflows/purview-build.yml@main
+    with:
+      test-projects: ${{ matrix.project }}
+      run-lint: false
+      run-pack: false
+      validate-pack: false
     secrets: inherit
 
   # The TypeScript, Go and Python sample AppHosts, which the shared pipeline cannot run.
@@ -30,3 +53,24 @@ jobs:
     uses: ./.github/workflows/erd.yml
     permissions:
       contents: read
+
+  # The one check branch protection requires. It needs every job above, so adding or renaming a job
+  # (or a matrix entry) never changes the required-checks list. `always()` makes it run, and fail,
+  # when a dependency fails or is cancelled: a skipped required check counts as passing.
+  checks:
+    name: PR checks
+    needs: [build, test, apphosts, erd]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Not every PR job succeeded: $failed"
+            exit 1
+          fi

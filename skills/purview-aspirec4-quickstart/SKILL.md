@@ -18,15 +18,14 @@ it beside your application.
 ## Prerequisites
 
 - **The .NET 11 SDK** to build. AspireC4's source generator runs inside the compiler and is built
-  against Roslyn 5.9; an older SDK reports `CS9057` and silently skips it. See
+  against Roslyn 5.12; an older SDK reports `CS9057` and silently skips it. See
   `purview-aspirec4-validation` for what that breaks.
 - A `net10.0` or `net11.0` AppHost. `AspireC4.Hosting` ships both assets, so the SDK requirement does
   not force the AppHost onto .NET 11. .NET 8 and .NET 9 are not supported.
-- **Aspire 13.6.5 or later.** `AspireC4.Hosting` depends on `Aspire.Hosting` 13.6.5, so NuGet
-  resolves no older Aspire. Both lines work with the same package: a 13 AppHost uses
-  `Aspire.AppHost.Sdk`; a 17+ AppHost is a `Microsoft.NET.Sdk` project that references
-  `Aspire.Hosting.AppHost` (Aspire 17 obsoletes the SDK). `AddProject<>` and 17's `AddDotnetProject`
-  resources are both drawn as .NET projects.
+- **Aspire 17 or later.** `AspireC4.Hosting` depends on `Aspire.Hosting` 17.0.1, so NuGet resolves no
+  older Aspire, and Aspire 13 is out of support — neither built nor tested. The AppHost is a
+  `Microsoft.NET.Sdk` project that references `Aspire.Hosting.AppHost` (Aspire 17 obsoletes
+  `Aspire.AppHost.Sdk`), and .NET projects are added with `AddDotnetProject`.
 - **Docker**, to run the LikeC4 sidecar container — or a local Node CLI runtime if you use
   `.WithLocalCLI()`.
 
@@ -80,10 +79,10 @@ builder.AddAspireC4()
        .WithEntityFrameworkDiagram();
 ```
 
-`WithEntityFrameworkDiagram()` is an extension on `IResourceBuilder<AspireC4Resource>`, so the architecture
-diagram is always present — the ER diagram can never be used on its own. With both registered, the
-dashboard nests them under one `aspirec4` parent row and each contributing project links to its schema.
-See `purview-aspirec4-entityframework` for the packages, the fidelity sources and the renderers.
+With both registered, the dashboard nests them under one `aspirec4` parent row and each contributing
+project links to its schema. To run the ER diagram on its own — no architecture diagram, no LikeC4 server —
+call `AddAspireC4EntityFramework()` instead of `AddAspireC4().WithEntityFrameworkDiagram()`. See
+`purview-aspirec4-entityframework` for the packages, the fidelity sources and the renderers.
 
 ## Looking at the output
 

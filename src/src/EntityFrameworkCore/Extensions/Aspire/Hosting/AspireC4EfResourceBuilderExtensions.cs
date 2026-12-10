@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Globalization;
+using Aspire.Hosting.AspireC4;
 using Aspire.Hosting.AspireC4.ApplicationModel;
 using Aspire.Hosting.AspireC4.EntityFrameworkCore.Annotations;
 using Aspire.Hosting.AspireC4.EntityFrameworkCore.ApplicationModel;
@@ -25,8 +26,46 @@ public static class AspireC4EfResourceBuilderExtensions
 	const string ServerResourceSuffix = "-server";
 
 	/// <summary>
+	/// Adds a live ER diagram generated from the Entity Framework Core models of the application's
+	/// projects — the ER diagram on its own, without the LikeC4 architecture diagram.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Use this when only the ER diagram is wanted; it needs no <c>AddAspireC4()</c> and starts no LikeC4
+	/// server. When both diagrams are wanted, call <c>AddAspireC4().WithEntityFrameworkDiagram()</c>
+	/// instead: the two then nest under one <c>aspirec4</c> dashboard row and the architecture diagram
+	/// links to the ER diagram.
+	/// </para>
+	/// <para>
+	/// This and <c>WithEntityFrameworkDiagram()</c> are alternatives, not to be combined — register the
+	/// ER diagram one way or the other.
+	/// </para>
+	/// </remarks>
+	/// <param name="builder">The Aspire distributed application builder.</param>
+	/// <param name="port">Host port for the diagram. <see langword="null"/> allocates dynamically.</param>
+	/// <param name="configure">Optional options callback.</param>
+	[AspireExport(RunSyncOnBackgroundThread = true)]
+	public static IResourceBuilder<AspireC4EfResource> AddAspireC4EntityFramework(
+		this IDistributedApplicationBuilder builder,
+		int? port = null,
+		Action<AspireC4EfDiagramOptions>? configure = null
+	)
+	{
+		ArgumentNullException.ThrowIfNull(builder);
+
+		// No architecture diagram owns the layout choice on this path, so the ER diagram reads the same
+		// configuration key the architecture diagram would have read.
+		var usesLegacyLayout = builder.Configuration.GetValue<bool?>(
+			AspireC4DiagramOptions.UseLegacyLayoutConfigurationKey
+		) ?? false;
+
+		return RegisterDiagram(builder, configure, port, usesLegacyLayout).Diagram;
+	}
+
+	/// <summary>
 	/// Adds a live d2 ER diagram generated from the Entity Framework Core models of the projects opted
-	/// in with <see cref="WithEntityFrameworkModel{T}(IResourceBuilder{T}, string?)"/>.
+	/// in with <see cref="WithEntityFrameworkModel{T}(IResourceBuilder{T}, string?)"/>, nested beside the
+	/// LikeC4 architecture diagram.
 	/// </summary>
 	/// <param name="builder">The AspireC4 resource builder.</param>
 	/// <param name="port">Host port for the diagram. <see langword="null"/> allocates dynamically.</param>
@@ -40,6 +79,45 @@ public static class AspireC4EfResourceBuilderExtensions
 	{
 		ArgumentNullException.ThrowIfNull(builder);
 
+		var (diagram, options) = RegisterDiagram(
+			builder.ApplicationBuilder,
+			configure,
+			port,
+			builder.Resource.UsesLegacyLayout
+		);
+
+		// This is the second diagram, so the architecture diagram and this one now nest under a shared
+		// parent instead of sitting in the dashboard as two unrelated rows — unless this diagram is
+		// hidden, which would leave the parent with a single visible child and no reason to exist.
+		if (!options.HideFromDashboard && AspireC4DiagramGrouping.EnsureGroup(builder) is { } group)
+		{
+			diagram.WithParentRelationship(group);
+		}
+
+		return builder;
+	}
+
+	/// <summary>
+	/// Registers the ER diagram resource and its sidecar, and nothing else — a caller that has an
+	/// architecture diagram adds the grouping that only a second diagram needs.
+	/// </summary>
+	static (IResourceBuilder<AspireC4EfResource> Diagram, AspireC4EfDiagramOptions Options) RegisterDiagram(
+		IDistributedApplicationBuilder appBuilder,
+		Action<AspireC4EfDiagramOptions>? configure,
+		int? port,
+		bool usesLegacyLayout
+	)
+	{
+		// Registering the ER diagram two ways — standalone and beside the architecture diagram — would
+		// duplicate the resource, so it is a clear error rather than a confusing duplicate-name failure.
+		if (appBuilder.Resources.OfType<AspireC4EfResource>().Any())
+		{
+			throw new InvalidOperationException(
+				$"An ER diagram is already registered. Call either {nameof(AddAspireC4EntityFramework)}() or "
+					+ $"{nameof(WithEntityFrameworkDiagram)}(), once, not both."
+			);
+		}
+
 		AspireC4EfDiagramOptions snapshot = new();
 		configure?.Invoke(snapshot);
 
@@ -47,14 +125,11 @@ public static class AspireC4EfResourceBuilderExtensions
 		// snapshot agrees with what the lifecycle hook resolves at runtime. The viewer server's bind
 		// mount is fixed when the builder runs and cannot follow a later change, so a divergence
 		// would leave it serving a directory the diagram is not written to.
-		ConfigurationBinder.Bind(
-			builder.ApplicationBuilder.Configuration.GetSection(AspireC4EfDiagramOptions.SectionName),
-			snapshot
-		);
+		ConfigurationBinder.Bind(appBuilder.Configuration.GetSection(AspireC4EfDiagramOptions.SectionName), snapshot);
 
 		// Registered through the options framework rather than Options.Create so later Configure
 		// callbacks are not suppressed — the same constraint the LikeC4 side documents.
-		var services = builder.ApplicationBuilder.Services;
+		var services = appBuilder.Services;
 
 		services
 			.AddOptions<AspireC4EfDiagramOptions>()
@@ -65,7 +140,7 @@ public static class AspireC4EfResourceBuilderExtensions
 		// diagram follows it rather than exposing a second switch that could disagree. Applied after
 		// the options are registered, and only to a default value, so an OutputDirectory set through
 		// either the callback or configuration still wins.
-		if (builder.Resource.UsesLegacyLayout)
+		if (usesLegacyLayout)
 		{
 			if (AspireC4EfDiagramOptions.IsDefaultOutputDirectory(snapshot.OutputDirectory))
 			{
@@ -85,10 +160,7 @@ public static class AspireC4EfResourceBuilderExtensions
 
 		services.AddEventingSubscriber<AspireC4EfLifecycleHook>();
 
-		var outputDirectory = ResolveOutputDirectory(
-			builder.ApplicationBuilder.AppHostDirectory,
-			snapshot.OutputDirectory
-		);
+		var outputDirectory = ResolveOutputDirectory(appBuilder.AppHostDirectory, snapshot.OutputDirectory);
 		Directory.CreateDirectory(outputDirectory);
 
 		// d2 serves itself. The interactive and Mermaid renderers write static files, which are served
@@ -96,14 +168,9 @@ public static class AspireC4EfResourceBuilderExtensions
 #pragma warning disable IDE0072 // Add missing cases
 		IResource? inner = snapshot.Renderer switch
 		{
-			ErdRenderer.D2 => CreateServerResource(
-				builder.ApplicationBuilder,
-				snapshot,
-				outputDirectory,
-				port
-			).Resource,
+			ErdRenderer.D2 => CreateServerResource(appBuilder, snapshot, outputDirectory, port).Resource,
 			ErdRenderer.Interactive or ErdRenderer.Mermaid when snapshot.UseViewerServer => CreateViewerServerResource(
-				builder.ApplicationBuilder,
+				appBuilder,
 				snapshot,
 				outputDirectory,
 				port
@@ -112,17 +179,21 @@ public static class AspireC4EfResourceBuilderExtensions
 		};
 #pragma warning restore IDE0072 // Add missing cases
 
-		var diagram = builder
-			.ApplicationBuilder.AddResource(
+		var diagram = appBuilder
+			.AddResource(
 				new AspireC4EfResource(DefaultResourceName)
 				{
 					OutputDirectory = outputDirectory,
-					AppHostDirectory = builder.ApplicationBuilder.AppHostDirectory,
+					AppHostDirectory = appBuilder.AppHostDirectory,
 					InnerResource = inner,
+					UsesLegacyLayout = usesLegacyLayout,
 				}
 			)
 			.ExcludeFromLikeC4()
 			.ExcludeFromManifest()
+			// Aspire 17's human-readable type label: the row reads "AspireC4 ER diagram" rather than
+			// "ERDiagram".
+			.WithResourceTypeDisplayName("AspireC4 ER diagram")
 			// Without an initial state the dashboard shows the resource as Unknown forever: it runs no
 			// process of its own, so nothing else would ever publish one. The lifecycle hook moves it
 			// to Running once the diagram has been written.
@@ -136,22 +207,14 @@ public static class AspireC4EfResourceBuilderExtensions
 				}
 			);
 
-		// This is the second diagram, so the architecture diagram and this one now nest under a shared
-		// parent instead of sitting in the dashboard as two unrelated rows — unless this diagram is
-		// hidden, which would leave the parent with a single visible child and no reason to exist.
-		if (!snapshot.HideFromDashboard && AspireC4DiagramGrouping.EnsureGroup(builder) is { } group)
-		{
-			diagram.WithParentRelationship(group);
-		}
-
 		// The sidecar is an implementation detail of this diagram rather than a peer of it. The legacy
 		// layout leaves it flat, as it was before 13.6.
-		if (inner is not null && !builder.Resource.UsesLegacyLayout)
+		if (inner is not null && !usesLegacyLayout)
 		{
-			builder.ApplicationBuilder.CreateResourceBuilder(inner).WithParentRelationship(diagram.Resource);
+			appBuilder.CreateResourceBuilder(inner).WithParentRelationship(diagram.Resource);
 		}
 
-		return builder;
+		return (diagram, snapshot);
 	}
 
 	/// <summary>Includes this project's Entity Framework Core model in the ER diagram.</summary>
@@ -223,9 +286,18 @@ public static class AspireC4EfResourceBuilderExtensions
 	{
 		ArgumentNullException.ThrowIfNull(builder);
 
-		var diagram = builder.ApplicationBuilder.Resources.OfType<AspireC4EfResource>().FirstOrDefault()
+		ReplaceSidecarWithLocalD2(builder.ApplicationBuilder, command);
+
+		return builder;
+	}
+
+	/// <summary>Replaces the ER diagram's container sidecar with a local <c>d2</c> executable.</summary>
+	static void ReplaceSidecarWithLocalD2(IDistributedApplicationBuilder appBuilder, string? command)
+	{
+		var diagram = appBuilder.Resources.OfType<AspireC4EfResource>().FirstOrDefault()
 			?? throw new InvalidOperationException(
-				$"No ER diagram resource was found. Call {nameof(WithEntityFrameworkDiagram)}() before {nameof(WithLocalD2CLI)}()."
+				$"No ER diagram resource was found. Call {nameof(AddAspireC4EntityFramework)}() or "
+					+ $"{nameof(WithEntityFrameworkDiagram)}() before {nameof(WithLocalD2CLI)}()."
 			);
 
 		if (diagram.InnerResource is null)
@@ -237,16 +309,14 @@ public static class AspireC4EfResourceBuilderExtensions
 			);
 		}
 
-		builder.ApplicationBuilder.Resources.Remove(diagram.InnerResource);
+		appBuilder.Resources.Remove(diagram.InnerResource);
 
 		// Someone who has replaced the sidecar with a local binary has said that this machine renders d2
 		// without a container, so image export should take them at their word rather than pulling the
 		// image anyway. PostConfigure runs last, so this is not overwritten by configuration binding.
 		var localCommand = command ?? D2LocalServerResource.DefaultCommand;
 
-		builder.ApplicationBuilder.Services.PostConfigure<AspireC4EfDiagramOptions>(options =>
-			options.D2Command ??= localCommand
-		);
+		appBuilder.Services.PostConfigure<AspireC4EfDiagramOptions>(options => options.D2Command ??= localCommand);
 
 		// The container variant registers no health check, so unlike the LikeC4 sidecar there is no
 		// stale service-level registration to clean up here.
@@ -256,8 +326,8 @@ public static class AspireC4EfResourceBuilderExtensions
 			diagram.OutputDirectory
 		);
 
-		builder
-			.ApplicationBuilder.AddResource(local)
+		appBuilder
+			.AddResource(local)
 			.WithArgs(context =>
 			{
 				var options = context
@@ -292,14 +362,12 @@ public static class AspireC4EfResourceBuilderExtensions
 
 		// Replaces the container, so it inherits the container's place under the diagram row — or stays
 		// flat, as the container did, when the legacy layout is in force.
-		if (!builder.Resource.UsesLegacyLayout)
+		if (!diagram.UsesLegacyLayout)
 		{
-			builder.ApplicationBuilder.CreateResourceBuilder(local).WithParentRelationship(diagram);
+			appBuilder.CreateResourceBuilder(local).WithParentRelationship(diagram);
 		}
 
 		diagram.InnerResource = local;
-
-		return builder;
 	}
 
 	/// <summary>

@@ -9,8 +9,8 @@ namespace Aspire.Hosting.AspireC4.LikeC4;
 /// as a .NET project instead of falling through to the executable mapping.
 /// </summary>
 /// <remarks>
-/// They live here rather than in AspireC4.UnitTests because the type only exists on the Aspire 17
-/// line: the unit tests resolve the libraries' Aspire 13 floor, and this project runs on 17.
+/// They live here rather than in AspireC4.UnitTests because they build a <c>DotnetProjectResource</c>,
+/// which comes from the AppHost's <c>AddDotnetProject</c>; the unit tests add no project resource.
 /// </remarks>
 public sealed class ModelBuilderDotnetProjectResourceTests
 {

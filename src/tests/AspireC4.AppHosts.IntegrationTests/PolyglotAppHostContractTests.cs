@@ -4,8 +4,8 @@ namespace Aspire.Hosting.AspireC4.AppHosts;
 
 /// <summary>
 /// Runs each polyglot sample AppHost through the Aspire CLI and asserts it draws the shared
-/// <see cref="SampleAppHostContract"/>, which the C# integration suites assert against <c>TestAppHost</c>
-/// on Aspire 17 and 13.6.5. Together they gate CI on every AppHost implementation.
+/// <see cref="SampleAppHostContract"/>, which the C# integration suite asserts against <c>TestAppHost</c>.
+/// Together they gate CI on every AppHost implementation.
 /// </summary>
 /// <remarks>
 /// <para>

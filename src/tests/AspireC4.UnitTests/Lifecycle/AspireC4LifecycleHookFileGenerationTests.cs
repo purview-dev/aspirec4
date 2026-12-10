@@ -34,7 +34,7 @@ public sealed class AspireC4LifecycleHookFileGenerationTests
 			await sut.WriteC4FileAsync(CreateEmptyModel(), cancellationToken);
 
 			// Assert
-			telemetry.AdditionalDSLFileMissing(Arg.Is(missing)).WasCalled(Times.Once);
+			telemetry.AdditionalDSLFileMissing(Is(missing)).WasCalled(Times.Once);
 			await Assert.That(File.Exists(Path.Combine(directory, "model.gen.c4"))).IsTrue();
 		}
 		finally
@@ -64,7 +64,7 @@ public sealed class AspireC4LifecycleHookFileGenerationTests
 			await sut.WriteC4FileAsync(model, cancellationToken);
 
 			// Assert
-			telemetry.LikeC4ModelWritten(Arg.Any<string>()).WasCalled(Times.Once);
+			telemetry.LikeC4ModelWritten(Any<string>()).WasCalled(Times.Once);
 		}
 		finally
 		{

@@ -54,7 +54,7 @@ Two distinct brands exist in this repository. Use them consistently:
 | `just clean` | Clean build outputs |
 | `just test` | **Run all tests** (unit + integration) |
 | `just test-unit` | Run unit tests only |
-| `just test-integration` | Run integration tests only: the C# AppHost on Aspire 17 and 13.6.5, then the polyglot AppHosts |
+| `just test-integration` | Run integration tests only: the C# AppHosts, then the polyglot AppHosts |
 | `just test-apphosts` | Run the TypeScript, Go and Python sample AppHosts against the shared sample contract (needs the Aspire CLI, Docker, npm, Bun, Go and uv; missing tools skip) |
 | `just lint-check` | Check formatting with CSharpier |
 | `just lint-fix` | Auto-fix formatting with CSharpier |
@@ -179,7 +179,7 @@ Never set `TargetFramework`/`TargetFrameworks` in the directory-level props file
 project's TFM from the project file text, and a directory-level value shadows its list, which breaks
 `pack`. See [Toolchain and support matrix](Toolchain.md) before changing any of it.
 
-Two versions in `Directory.Packages.props` are floors every consumer inherits: `AspireVersion` is the
+Two versions in `Directory.Packages.props` are floors every consumer inherits: `AspireAppHostVersion` is the
 Aspire minimum, and `RoslynCompilerVersion` is why consumers must build with the .NET 11 SDK. Raising
 either is a breaking change, and [Requirements](../Requirements.md) is updated in the same commit.
 

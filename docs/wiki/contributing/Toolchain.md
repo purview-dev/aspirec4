@@ -87,14 +87,16 @@ matches the lowest target framework", not "newest version published".
 
 Two floors are consumer-facing and are recorded in [Requirements](../Requirements.md):
 
-- **`Aspire.Hosting`** (`AspireVersion`, 13.6.5) is the Aspire minimum every consuming AppHost inherits.
-  The repository tests both supported lines on every run: `TestAppHost` and `AspireC4.IntegrationTests`
-  run on `AspireAppHostVersion` (17.0.0); `TestAppHost.Aspire13` and `AspireC4.Aspire13.IntegrationTests`
-  compile the same sources on the floor, as do the unit tests.
-- **`Microsoft.CodeAnalysis.*`** (`RoslynCompilerVersion`, `5.9.0`) is the compiler both shipped source
-  generators are built against, and so the compiler a consumer must build with: the .NET 11 SDK. It is
-  not a target-framework choice — the generators are `netstandard2.0` — and lowering it would mean an
-  older `Purview.SourceGeneratorFramework`, which is itself built against Roslyn 5.9.
+- **`Aspire.Hosting`** (`AspireAppHostVersion`, 17.0.1) is the Aspire minimum every consuming AppHost
+  inherits, and the only supported line. Aspire 13 is out of support: the repository neither builds nor
+  tests against it, and the sample AppHosts, integration suites and unit tests all resolve this version.
+- **`Microsoft.CodeAnalysis.*`** (`RoslynCompilerVersion`, `5.12.0`) is the compiler both shipped source
+  generators are built against, and so the compiler a consumer must build with: the .NET 11 SDK, whose
+  `11.0.100` build presents Roslyn 5.12. It is not a target-framework choice — the generators are
+  `netstandard2.0`. It was pinned to `5.9.0` until Roslyn 5.12 GA reached nuget.org; the compiler the SDK
+  carried was already 5.12, so the pin lagged the SDK rather than the other way round. The Roslyn
+  **workspaces** packages the generator test harness pulls (`Microsoft.CodeAnalysis.CSharp.Workspaces` and
+  its dependencies) are pinned centrally to the same version so the whole Roslyn graph moves together.
 
 Raising either is a breaking change for consumers; update [Requirements](../Requirements.md) in the same
 change.
@@ -138,7 +140,7 @@ construction. Introducing a union purely to use the feature would add a wrapper 
 
 A union in a *consumer's* EF model is a different matter, and the ER diagram recognises one in all three
 model sources: it is marked `union` rather than mistaken for a scalar value object, which its `Value`
-accessor resembles. The analyzer asks Roslyn through `ITypeSymbol.IsUnion`, which Roslyn 5.9 marks
+accessor resembles. The analyzer asks Roslyn through `ITypeSymbol.IsUnion`, which Roslyn 5.11 made stable
 experimental (`RSEXPERIMENTAL006`). The analyzer runs inside whatever compiler the consumer has, so the
 call is isolated in one non-inlined method that treats a missing member as "not a union", and the
 `[Union]` attribute and `IUnion` interface checks stand behind it. The metadata reader resolves those two
@@ -190,7 +192,7 @@ pattern; without them it falls back to `Value` and boxes. The same polyfill rule
 | --- | --- | --- |
 | Performance | the SDK's JIT improvements (bounds-check elimination, devirtualisation, `SequenceEqual` folding) apply to both assemblies when they run on .NET 11; no hot-path rewrite was needed, because the diagram work is I/O- and string-shaped, not compute-shaped | runtime behaviour, no source change |
 | Stability | GA SDK pinned, no preview SDK, no roll-forward to a future major, no shadowed TFM evaluation | `global.json`, `src/Directory.Build.props` |
-| Stability | the Aspire 17 sample AppHost references `Aspire.Hosting.AppHost` at `AspireAppHostVersion`, centrally, instead of a version embedded in an SDK; `global.json` no longer pins `Aspire.AppHost.Sdk`, and the Aspire 13 twin pins `Aspire.AppHost.Sdk/13.6.5` in its own project | `TestAppHost.csproj`, `TestAppHost.Aspire13.csproj` |
+| Stability | the sample AppHost references `Aspire.Hosting.AppHost` at `AspireAppHostVersion`, centrally, instead of a version embedded in an SDK; `global.json` does not pin `Aspire.AppHost.Sdk` | `TestAppHost.csproj` |
 | Runtime | a .NET 11 host gets a `net11.0` assembly built against the .NET 11 reference assemblies; a .NET 10 host keeps the LTS assembly | `lib/net10.0/`, `lib/net11.0/` |
 | Testing | the suite runs twice, once per TFM, on Microsoft.Testing.Platform, including both integration runs | `just test` |
 | Build | SDK-bootstrapped `-mt` multithreaded builds, SDK-owned TFM sets | `Directory.Build.rsp`, `.build/just/` |

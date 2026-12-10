@@ -20,7 +20,7 @@ const GO_SAMPLE = SAMPLE_CONFIGS[1];
 const PROPS_CONTENT = `<Project>
 	<PropertyGroup>
 		<!-- ${VERSION_PROPERTY} is what the repository's own AppHost runs on: <${VERSION_PROPERTY}>0.0.0</${VERSION_PROPERTY}> -->
-		<AspireVersion>13.6.5</AspireVersion>
+		<SomeOtherVersion>0.0.0</SomeOtherVersion>
 		<${VERSION_PROPERTY}>17.0.0</${VERSION_PROPERTY}>
 	</PropertyGroup>
 </Project>

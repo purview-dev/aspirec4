@@ -4,18 +4,20 @@
 
 An [Aspire](https://learn.microsoft.com/en-us/dotnet/aspire/) integration that generates a live
 [LikeC4](https://likec4.dev) architecture diagram from your AppHost's resource graph, and hosts it in
-the Aspire dashboard.
+the Aspire dashboard. A companion package adds, opt-in, a live **Entity Framework Core ER diagram** of
+your `DbContext` types beside it — see
+[ER diagrams from Entity Framework Core](#er-diagrams-from-entity-framework-core).
 
 ## Prerequisites
 
 - **The .NET 11 SDK** to build the AppHost. The package's source generator runs inside the compiler
-  and is built against Roslyn 5.9; an older SDK reports `CS9057` and skips it, which drops the
+  and is built against Roslyn 5.12; an older SDK reports `CS9057` and skips it, which drops the
   `ASPIREC4xxx` validation and the `[LikeC4Registry]` types.
 - **A `net10.0` or `net11.0` AppHost.** This package ships both assets; an AppHost targeting
   `net10.0` (the Aspire AppHost framework) resolves the `net10.0` one. .NET 8 and .NET 9 are not
   supported.
-- **Aspire 13.6.5 or later**, on the 13 line (an `Aspire.AppHost.Sdk` AppHost) or 17 and later (a
-  `Microsoft.NET.Sdk` AppHost referencing `Aspire.Hosting.AppHost`). One package serves both.
+- **Aspire 17 or later** — a `Microsoft.NET.Sdk` AppHost referencing `Aspire.Hosting.AppHost`. Aspire 13 is
+  out of support and is not built or tested against.
 - **Docker** (or Podman) for the default LikeC4 sidecar container.
 - Optional: a local Node.js CLI runtime (`npx`, `pnpm`, `yarn`, `bun` or `deno`) if you call
   `.WithLocalCLI()` instead.
@@ -65,12 +67,19 @@ The diagram refreshes as the Aspire app changes. Open it from the `aspirec4` res
 
 ## Screenshots
 
-![AspireC4 architecture diagram of the sample AppHost: a Node app referencing Redis Commander, local Redis and Postgres in a local dev group, PgWeb, Azure Redis and Azure Postgres, with labelled relationships](https://raw.githubusercontent.com/purview-dev/aspirec4/main/docs/images/screenshots/architecture-diagram.png)
+Both diagrams — the architecture diagram from `AddAspireC4()`, and the optional ER diagram from
+`WithEntityFrameworkDiagram()` — are captured from the sample AppHost in this
+[repository](https://github.com/purview-dev/aspirec4) and stored in `docs/images/screenshots/`.
 
-The image above is captured from the sample AppHost in the
-[repository](https://github.com/purview-dev/aspirec4) and stored in `docs/images/screenshots/`. Your own
-diagram exports a PNG for every view to `./.aspirec4/images/` on startup (`ExportImages`), which is the
-easiest way to capture one.
+| Architecture diagram (`AddAspireC4()`) | ER diagram (`WithEntityFrameworkDiagram()`) |
+| --- | --- |
+| ![AspireC4 architecture diagram of the sample AppHost: a Node app referencing Redis Commander, local Redis and Postgres in a local dev group, PgWeb, Azure Redis and Azure Postgres, with labelled relationships](https://raw.githubusercontent.com/purview-dev/aspirec4/main/docs/images/screenshots/architecture-diagram.png) | ![AspireC4 interactive ER diagram of the sample AppHost: five DbContext groups of tables with primary and foreign key badges and crow's-foot relationship edges](https://raw.githubusercontent.com/purview-dev/aspirec4/main/docs/images/screenshots/entity-framework-er-diagram.png) |
+
+Your own diagrams export their views to `./.aspirec4/images/` on startup (`ExportImages`) — a PNG per
+architecture view, and SVG and PNG for the ER diagram — which is the easiest way to capture one. The ER
+diagram is not part of this package: it is added by
+[`AspireC4.Hosting.EntityFrameworkCore`](#er-diagrams-from-entity-framework-core) on the builder
+`AddAspireC4()` returns.
 
 ## Configuration
 

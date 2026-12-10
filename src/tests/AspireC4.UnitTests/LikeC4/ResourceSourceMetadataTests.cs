@@ -118,6 +118,7 @@ public sealed class ResourceSourceMetadataTests
 		CreateFile(
 			appHost,
 			"../Api/obj/project.assets.json",
+			/*lang=json,strict*/
 			"""{ "project": { "restore": { "originalTargetFrameworks": [ "net10.0", "net11.0" ] }, "frameworks": { "net10.0": {}, "net11.0": {} } } }"""
 		);
 		var resource = CreateProjectResource("api", projectPath);
@@ -211,6 +212,7 @@ public sealed class ResourceSourceMetadataTests
 		CreateFile(
 			appHost,
 			"../web/package.json",
+			/*lang=json*/
 			"""{ "name": "web", "engines": { "node": ">=22" }, "packageManager": "pnpm@9.12.0+sha512.abc", }"""
 		);
 		var resource = CreateExecutableResource("web", Path.Combine(appHost, "..", "web"));
@@ -232,6 +234,7 @@ public sealed class ResourceSourceMetadataTests
 		CreateFile(
 			appHost,
 			"../web/package.json",
+			/*lang=json,strict*/
 			"""{ "engines": { "bun": ">=1.2" }, "packageManager": "bun@1.4.2" }"""
 		);
 		var resource = CreateExecutableResource("web", Path.Combine(appHost, "..", "web"));
@@ -249,7 +252,11 @@ public sealed class ResourceSourceMetadataTests
 	{
 		// Arrange
 		var appHost = CreateAppHostDirectory();
-		CreateFile(appHost, "../web/package.json", """{ "engines": { "node": ">=20" } }""");
+		CreateFile(
+			appHost,
+			"../web/package.json", /*lang=json,strict*/
+			"""{ "engines": { "node": ">=20" } }"""
+		);
 		CreateFile(appHost, "../web/.nvmrc", "22.11.0\n");
 		var resource = CreateExecutableResource("web", Path.Combine(appHost, "..", "web"));
 

@@ -17,11 +17,11 @@ sealed class ErdPresentation
 	/// <summary>A presentation with nothing styled or described.</summary>
 	public static readonly ErdPresentation Empty = new();
 
-	readonly Dictionary<string, ErdElementStyle> _tables = new(StringComparer.Ordinal);
-	readonly Dictionary<string, Dictionary<string, ErdElementStyle>> _columns = new(StringComparer.Ordinal);
-	readonly Dictionary<string, ErdElementStyle> _relationships = new(StringComparer.Ordinal);
-	readonly Dictionary<string, string> _tableDescriptions = new(StringComparer.Ordinal);
-	readonly Dictionary<string, Dictionary<string, string>> _columnDescriptions = new(StringComparer.Ordinal);
+	readonly Dictionary<string, ErdElementStyle> _tables = [with(StringComparer.Ordinal)];
+	readonly Dictionary<string, Dictionary<string, ErdElementStyle>> _columns = [with(StringComparer.Ordinal)];
+	readonly Dictionary<string, ErdElementStyle> _relationships = [with(StringComparer.Ordinal)];
+	readonly Dictionary<string, string> _tableDescriptions = [with(StringComparer.Ordinal)];
+	readonly Dictionary<string, Dictionary<string, string>> _columnDescriptions = [with(StringComparer.Ordinal)];
 
 	/// <summary>Whether any element is styled.</summary>
 	public bool HasStyles => _tables.Count > 0 || _columns.Count > 0 || _relationships.Count > 0;
@@ -74,7 +74,7 @@ sealed class ErdPresentation
 
 		// Table names key the viewer's nodes, so the first table of a name is the one a relationship
 		// reaches, as it is in every renderer.
-		Dictionary<string, EfTable> tablesByName = new(StringComparer.OrdinalIgnoreCase);
+		Dictionary<string, EfTable> tablesByName = [with(StringComparer.OrdinalIgnoreCase)];
 
 		foreach (var table in model.Contexts.SelectMany(c => c.Tables))
 		{
@@ -123,7 +123,7 @@ sealed class ErdPresentation
 
 			if (!_columnDescriptions.TryGetValue(table.Name, out var columns))
 			{
-				columns = new(StringComparer.Ordinal);
+				columns = [with(StringComparer.Ordinal)];
 				_columnDescriptions[table.Name] = columns;
 			}
 
@@ -222,7 +222,7 @@ sealed class ErdPresentation
 
 		if (!_columns.TryGetValue(table.Name, out var columns))
 		{
-			columns = new(StringComparer.Ordinal);
+			columns = [with(StringComparer.Ordinal)];
 			_columns[table.Name] = columns;
 		}
 

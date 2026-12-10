@@ -101,7 +101,7 @@ public sealed partial class TechnologyCatalogTests
 
 		if (assets is not null)
 		{
-			project.Add(System.IO.Path.Combine("obj", "project.assets.json"), assets);
+			project.Add(Path.Combine("obj", "project.assets.json"), assets);
 		}
 
 		return project;

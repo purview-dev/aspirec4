@@ -78,7 +78,7 @@ Two distinct brands exist in this repository. Use them consistently:
 | `just clean` | Clean build outputs |
 | `just test` | **Run all tests** (unit + integration) |
 | `just test-unit` | Run unit tests only |
-| `just test-integration` | Run integration tests only: the C# AppHost on Aspire 17 and 13.6.5, then the polyglot AppHosts |
+| `just test-integration` | Run integration tests only: the C# AppHosts, then the polyglot AppHosts |
 | `just test-apphosts` | Run the TypeScript, Go and Python sample AppHosts against the shared sample contract (needs the Aspire CLI, Docker, npm, Bun, Go and uv; missing tools skip) |
 | `just lint-check` | Check formatting with CSharpier |
 | `just lint-fix` | Auto-fix formatting with CSharpier |
@@ -296,7 +296,7 @@ and .NET 9 are not supported, and package versions stay in the `10.0.x` servicin
 lowest target framework. See [Toolchain and support matrix](docs/wiki/contributing/Toolchain.md) before changing any
 of it.
 
-Two versions in `Directory.Packages.props` are floors every consumer inherits: `AspireVersion` is the
+Two versions in `Directory.Packages.props` are floors every consumer inherits: `AspireAppHostVersion` is the
 Aspire minimum, and `RoslynCompilerVersion` is why consumers must build with the .NET 11 SDK. Raising
 either is a breaking change, and [Requirements](docs/wiki/Requirements.md) is updated in the same commit.
 
@@ -305,7 +305,10 @@ Integration tests require Docker to be running. They pull `ghcr.io/likec4/likec4
 ### CI behaviour
 
 - Pull requests run the `PR` workflow (`.github/workflows/pr.yml`), which delegates to the `purview-dev/build`
-  reusable `purview-build.yml` to build and test the solution.
+  reusable `purview-build.yml` to build, lint and pack the solution, then runs one test job per test project
+  (a matrix) so the suite does not share a single job timeout.
+- The `PR checks` job in that workflow depends on every other PR job and fails unless all of them
+  succeeded. Branch protection requires that one check only; a new PR job joins it through `needs`.
 - A push to `main` triggers the release workflow — see [Release guide](#release-guide).
 
 ---

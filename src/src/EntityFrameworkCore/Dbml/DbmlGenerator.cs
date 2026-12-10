@@ -163,7 +163,7 @@ public static class DbmlGenerator
 	/// </summary>
 	static void WriteReferences(StringBuilder sb, EfModel model, AspireC4EfDiagramOptions options)
 	{
-		Dictionary<string, (EfContext Context, EfTable Table)> byName = new(StringComparer.OrdinalIgnoreCase);
+		Dictionary<string, (EfContext Context, EfTable Table)> byName = [with(StringComparer.OrdinalIgnoreCase)];
 		foreach (var context in model.Contexts)
 		{
 			foreach (var table in context.Tables)

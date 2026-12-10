@@ -1,23 +1,12 @@
 using Aspire.Hosting.AspireC4.ApplicationModel;
-#if ASPIRE13
-using DataServiceResource = Aspire.Hosting.ApplicationModel.ProjectResource;
-#else
 using DataServiceResource = Aspire.Hosting.Dotnet.DotnetProjectResource;
-#endif
 
 /// <summary>
 /// Wires up the sample Entity Framework Core models and their d2 ER diagram.
 /// </summary>
 /// <remarks>
-/// <para>
 /// Kept out of <c>AppHost.cs</c> so the top-level program stays under the CA1506 class-coupling
 /// limit, matching how the rest of this sample's optional configuration is organised.
-/// </para>
-/// <para>
-/// This is the one source file that differs between the Aspire lines: TestAppHost.Aspire13 compiles
-/// these same files with <c>ASPIRE13</c> defined, and there the service is a <c>ProjectResource</c>
-/// added with <c>AddProject&lt;&gt;</c>, which is all Aspire 13 offers.
-/// </para>
 /// </remarks>
 static class SampleDataWiring
 {
@@ -46,16 +35,12 @@ static class SampleDataWiring
 			options.WithSampleStyling();
 		});
 
-#if ASPIRE13
-		var dataService = builder.AddProject<Projects.TestAppHost_DataService>("data-service");
-#else
-#pragma warning disable ASPIREDOTNETPROJECT001 // AddDotnetProject is experimental in Aspire 17.
+#pragma warning disable ASPIREDOTNETPROJECT001 // AddDotnetProject is marked experimental.
 		var dataService = builder.AddDotnetProject(
 			"data-service",
 			"../TestAppHost.DataService/TestAppHost.DataService.csproj"
 		);
 #pragma warning restore ASPIREDOTNETPROJECT001
-#endif
 
 		return dataService
 			.WithEntityFrameworkModel(options => options.Label = "Sample Data Service")

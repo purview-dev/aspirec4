@@ -1,10 +1,9 @@
 namespace Aspire.Hosting.AspireC4;
 
 /// <summary>
-/// Asserts the C# sample AppHost draws the shared <see cref="SampleAppHostContract"/>. This file is
-/// compiled into both C# integration suites, so it covers <c>TestAppHost</c> on Aspire 17 and
-/// <c>TestAppHost.Aspire13</c> on 13.6.5; <c>AspireC4.AppHosts.IntegrationTests</c> asserts the same
-/// contract against the TypeScript, Go and Python samples.
+/// Asserts the C# sample AppHost draws the shared <see cref="SampleAppHostContract"/>. It covers
+/// <c>TestAppHost</c>; <c>AspireC4.AppHosts.IntegrationTests</c> asserts the same contract against the
+/// TypeScript, Go and Python samples.
 /// </summary>
 [ClassDataSource<Fixtures.TestAppHostFixture>(Shared = SharedType.PerTestSession)]
 public sealed class SampleAppHostContractTests(Fixtures.TestAppHostFixture fixture)

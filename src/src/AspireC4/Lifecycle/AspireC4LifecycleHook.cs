@@ -90,7 +90,20 @@ sealed partial class AspireC4LifecycleHook(
 					return;
 				}
 
-				if (localServerResource is not null)
+				// The consumer calls .WithExplicitStart() on the outer row, but Aspire starts the inner
+				// sidecar, so the annotation has to move across before anything decides what starts. Done
+				// here rather than when the builder runs because .WithExplicitStart() is called after
+				// AddAspireC4() returns.
+				var explicitStart =
+					aspirec4Resource is not null
+					&& DiagramLifecycle.PropagateExplicitStart(aspirec4Resource, aspirec4Resource.InnerResource);
+
+				if (explicitStart)
+				{
+					// An export starts a container and a browser; hold it back until the diagram is started.
+					_exportDeferred = true;
+				}
+				else if (localServerResource is not null)
 				{
 					await TryResolveLocalCLIVersionAsync(ct);
 				}
@@ -101,11 +114,38 @@ sealed partial class AspireC4LifecycleHook(
 
 					// Recorded before the first write so the dashboard shows the version from the outset:
 					// the probed version for "latest", or the tag itself when it is pinned, the check is off,
-					// or the probe fails.
-					await ResolveContainerVersionAsync(ct);
+					// or the probe fails. Deferred when the diagram is explicitly started, because the probe
+					// launches a throwaway container — the very launch-time cost being opted out of.
+					if (!explicitStart)
+					{
+						await ResolveContainerVersionAsync(ct);
+					}
 
 					await WriteC4FileAsync(evt.Model, ct);
 				}
+
+				// Make the visible row a real control surface for the hidden sidecar: Start/Stop/Restart
+				// forward to it, and an explicitly-started diagram resolves its version and writes its
+				// model on demand rather than at launch.
+				if (aspirec4Resource is { InnerResource: { } innerResource })
+				{
+					DiagramLifecycle.AddLifecycleCommands(
+						aspirec4Resource,
+						innerResource,
+						beforeStart: explicitStart
+							? _ => RunDeferredStartupAsync(evt.Model, aspirec4Resource, ct)
+							: null
+					);
+
+					if (explicitStart)
+					{
+						_ = RunDeferredStartupOnStartAsync(evt.Model, aspirec4Resource, innerResource, ct);
+					}
+				}
+
+				// The shared parent of the diagrams runs nothing itself; its state and its actions are
+				// driven from the children it nests.
+				SetupDiagramGroup(evt.Model, ct);
 
 				// Always keep the inner server resource hidden — AspireC4Resource is the single
 				// dashboard entry. Its state, URLs, and properties are forwarded from the inner.

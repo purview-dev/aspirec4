@@ -241,10 +241,11 @@ static class StoreTypeMap
 
 	/// <summary>Roslyn's own answer, for a type declared with the <c>union</c> keyword.</summary>
 	/// <remarks>
-	/// <c>ITypeSymbol.IsUnion</c> is marked experimental, so it may be renamed or removed in a later
-	/// compiler — and this analyzer runs inside whatever compiler the consumer has. The call is kept in a
-	/// method of its own so a missing member fails when this method is compiled, where it is caught, rather
-	/// than taking the whole analyzer down; the attribute and interface checks still recognise a union.
+	/// <c>ITypeSymbol.IsUnion</c> was marked experimental until Roslyn 5.11, which removed the
+	/// <c>RSEXPERIMENTAL006</c> marker — below this analyzer's compiler floor, so the member is always
+	/// present and needs no suppression. The call is still kept in a non-inlined method of its own, so a
+	/// compiler that somehow lacks the member degrades to "not a union" rather than taking the analyzer
+	/// down; the attribute and interface checks still recognise a union.
 	/// </remarks>
 	static bool IsUnionDeclaration(ITypeSymbol type)
 	{
@@ -258,10 +259,8 @@ static class StoreTypeMap
 		}
 	}
 
-#pragma warning disable RSEXPERIMENTAL006 // Evaluation-only API; isolated and guarded above.
 	[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 	static bool ReadIsUnion(ITypeSymbol type) => type.IsUnion;
-#pragma warning restore RSEXPERIMENTAL006
 
 	/// <summary>
 	/// How a type is mapped as a complex value object, or <see cref="ComplexMapping.None"/> when it is not one.

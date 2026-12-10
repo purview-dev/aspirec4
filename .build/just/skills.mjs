@@ -2,14 +2,15 @@
 // It is skills.mts with the TypeScript removed, for a machine with Node but neither Bun nor Deno.
 
 // The Purview.BuildSdk agent-skill commands: a thin wrapper over the standard skills CLI
-// (`bun x skills@1` by default), run by the skills-* recipes in skills.just.
+// (`bun x skills` by default, unpinned so the newest CLI runs), run by the skills-* recipes in
+// skills.just.
 //
 // Nothing here needs .NET. There is no solution to evaluate, no package to restore and no project
 // that has to build, so a repository whose build is broken can still install the skills that might
 // help fix it.
 //
 //   add <source>       skills add "<source>" --skill "*" - append '#<ref>' to the source to pin it
-//   install [source]   add <source>, or restore skills-lock.json with skills experimental_install
+//   install [source]   add <source>, or re-add every skills-lock.json source at its latest
 //   update             re-add every unique skills-lock.json source at its latest, with every skill
 //   check              fail when a skill directory exists for an agent that is not selected
 //   fix                remove the skills CLI's links from those directories
@@ -147,7 +148,7 @@ const usage = `Usage: skills.mts <command> [options]
 
 Commands:
   add <source>        Install every skill a source has (append '#<ref>' to pin it)
-  install [source]    Install from a source, or restore skills-lock.json
+  install [source]    Install from a source, or re-install every skills-lock.json source
   update              Re-add every skills-lock.json source at its latest
   check               Fail when a skill directory exists for an unselected agent
   fix                 Remove the skills CLI's links from those directories
@@ -158,7 +159,7 @@ Options:
   --agents <list>     Agents to install to, separated by ',', ';' or spaces
   --runner <name>     Package runner: bun, npx, bunx, pnpm, yarn, deno or skills
   --command <cmd>     Launch the skills CLI with this command instead
-  --package <spec>    Package the launcher runs (default: skills@1)
+  --package <spec>    Package the launcher runs (default: skills)
   --lock-file <path>  skills-lock.json location (default: the repository root)
   --dry-run           Print the skills CLI commands without running them
 `;
@@ -305,7 +306,7 @@ function resolveSettings(values) {
 				? splitList(candidates)
 				: (configList(config, "RunnerCandidates", configPath) ?? ["bun", "npx", "bunx", "pnpm", "yarn", "deno"]),
 		packageSpec:
-			option("package") ?? environment("PURVIEW_SKILLS_PACKAGE") ?? configString(config, "Package", configPath) ?? "skills@1",
+			option("package") ?? environment("PURVIEW_SKILLS_PACKAGE") ?? configString(config, "Package", configPath) ?? "skills",
 		command: option("command") ?? environment("PURVIEW_SKILLS_COMMAND") ?? configString(config, "Command", configPath) ?? "",
 		lockFile: resolve(root, lockFile ?? "skills-lock.json"),
 		dryRun:
@@ -388,6 +389,12 @@ function execute(settings, commandLine) {
 }
 
 function addSource(settings, source) {
+	const problem = sourceProblem(settings, source);
+	if (problem !== undefined) {
+		warn("PRSKL0020", `Agent skills: skipped '${source}': ${problem}. Nothing was installed for it.`);
+		return;
+	}
+
 	const launcher = resolveLauncher(settings);
 	// '-y' keeps 'add' non-interactive. '*' is every skill the source has, and a re-run is safe: the
 	// CLI reinstalls each skill it is given, replacing the installed copy.
@@ -395,6 +402,54 @@ function addSource(settings, source) {
 	if (exitCode !== 0) report("PRSKL0008", `Agent skills: adding '${source}' failed with exit code ${exitCode}.`);
 }
 
+// Why a path-like source must not be installed from, or undefined when it is safe.
+//
+// The skills CLI derives everything from its working directory - the repository root here - and
+// writes a skill to '<root>/<agent directory>/<skill>'. A source that resolves *into* one of those
+// directories is therefore the installed copy rather than a source, and the CLI would read the skill
+// from the very directory it writes it to: the install path is combined with the install root a
+// second time and a skill lands inside itself
+// ('.agents/skills/<skill>/<project>/.agents/skills/<skill>').
+//
+// A source that *contains* the repository root - '..', or any ancestor - is the same mistake one
+// level up: the CLI searches a tree that holds this repository, so it finds whatever installed agent
+// directories are committed in this repository's own folders. Neither is a source, so both are
+// refused rather than installed. A source elsewhere - another repository, or this repository
+// itself - is fine: the CLI skips the '.agents' directory at the root of what it searches.
+function sourceProblem(settings, source) {
+	// Absolute paths, '.' and '..' are filesystem paths; 'owner/repo' is a git source the CLI fetches.
+	if (!isPathLike(source)) return undefined;
+
+	const resolved = resolve(settings.root, source);
+
+	const installedIn = settings.agentDirectories
+		.map((entry) => entry.path.replace(/\\/g, "/").replace(/^\/+|\/+$/g, ""))
+		.find((directory) => containsPath(resolve(settings.root, directory), resolved));
+	if (installedIn !== undefined)
+		return `it is inside '${installedIn}/', where the skills CLI installs skills, so installing from it would write that skill inside itself`;
+
+	if (containsPath(resolved, settings.root))
+		return "it contains this repository, so the skills CLI would search this repository's own folders - including any installed agent directories - and install a skill inside itself";
+
+	return undefined;
+}
+
+// './x', '.', '..', '/x' and 'C:\\x' are paths; 'owner/repo' and URLs are sources the CLI fetches.
+function isPathLike(source) {
+	return source.startsWith(".") || source.startsWith("/") || /^[A-Za-z]:[\\/]/.test(source);
+}
+
+// True when child is parent itself or sits inside it. relative() answers a '../' path for anything
+// else, and an absolute one when the two are on different Windows drives, so both are not "inside".
+function containsPath(parent, child) {
+	const nested = relative(parent, child).replace(/\\/g, "/");
+	return nested === "" || (nested !== ".." && !nested.startsWith("../") && !isPathLike(nested));
+}
+
+// Install is 'add' too, never the CLI's restore ('skills install', formerly experimental_install).
+// A restore reinstalls only the skills the lockfile already records, so a skill a source has gained
+// since never appears; re-adding every recorded source at its latest, with every skill it has, both
+// refreshes what is installed and brings in anything new. update is this same re-add followed by fix.
 function install(settings, source) {
 	if (source !== undefined) {
 		addSource(settings, source);
@@ -403,12 +458,11 @@ function install(settings, source) {
 
 	if (!existsSync(settings.lockFile))
 		throw new SkillsError(
-			`PRSKL0007 Nothing to install: no source was given, and '${settings.lockFile}' does not exist to restore from. ` +
+			`PRSKL0007 Nothing to install: no source was given, and '${settings.lockFile}' does not exist to re-install from. ` +
 				"Install from a source first, for example: just skills-add purview-dev/build-sdk",
 		);
 
-	const exitCode = execute(settings, `${resolveLauncher(settings)} experimental_install`);
-	if (exitCode !== 0) report("PRSKL0008", `Agent skills: restoring '${settings.lockFile}' failed with exit code ${exitCode}.`);
+	reAddSources(settings);
 }
 
 function readLockSources(lockFile) {
@@ -427,17 +481,10 @@ function readLockSources(lockFile) {
 	return unique(sources).sort((left, right) => left.toLowerCase().localeCompare(right.toLowerCase()));
 }
 
-// Update is 'add', never 'skills update'. 'skills add' reinstalls every skill it selects, so one
-// re-add of each source, with every skill it has, both refreshes what is installed and brings in
-// anything the source has gained. The lockfile's own skill names are deliberately not reused: naming
-// them would leave out a skill added since. Every source is attempted even when one fails.
-function update(settings) {
-	if (!existsSync(settings.lockFile))
-		throw new SkillsError(
-			`PRSKL0007 Cannot update agent skills: '${settings.lockFile}' does not exist. ` +
-				"Update re-adds the sources the skills CLI recorded there; install skills first with: just skills-add <source>",
-		);
-
+// Re-adds every unique source the lockfile records, at its latest and with every skill it has. The
+// sources are read rather than the recorded skill names, because naming them would leave out a skill
+// the source has gained since. Every source is attempted even when one fails.
+function reAddSources(settings) {
 	const sources = readLockSources(settings.lockFile);
 	if (sources.length === 0) {
 		info(`Agent skills: no sources recorded in ${settings.lockFile}.`);
@@ -446,7 +493,17 @@ function update(settings) {
 
 	const launcher = resolveLauncher(settings);
 	const failures = [];
+	let attempted = 0;
 	for (const source of sources) {
+		const problem = sourceProblem(settings, source);
+		if (problem !== undefined) {
+			// A source the CLI must not install from is named and skipped rather than failing the run:
+			// the sources that can be installed still are.
+			warn("PRSKL0020", `Agent skills: skipped '${source}': ${problem}.`);
+			continue;
+		}
+
+		attempted++;
 		const exitCode = execute(settings, `${launcher} add ${quote(source)} --skill "*"${agentArguments(settings)} -y`);
 		if (exitCode !== 0) {
 			report("PRSKL0008", `Agent skills: re-adding '${source}' failed with exit code ${exitCode}.`);
@@ -454,8 +511,23 @@ function update(settings) {
 		}
 	}
 
-	if (settings.dryRun) info(`Agent skills: dry run, ${sources.length} source(s), nothing changed.`);
-	else if (failures.length === 0) info(`Agent skills: ${sources.length} source(s) refreshed.`);
+	// Nothing to report when every source was skipped: the warnings above already said so.
+	if (attempted === 0) return;
+	if (settings.dryRun) info(`Agent skills: dry run, ${attempted} source(s), nothing changed.`);
+	else if (failures.length === 0) info(`Agent skills: ${attempted} source(s) refreshed.`);
+}
+
+// Update is 'add', never 'skills update'. 'skills add' reinstalls every skill it selects, so one
+// re-add of each source, with every skill it has, both refreshes what is installed and brings in
+// anything the source has gained.
+function update(settings) {
+	if (!existsSync(settings.lockFile))
+		throw new SkillsError(
+			`PRSKL0007 Cannot update agent skills: '${settings.lockFile}' does not exist. ` +
+				"Update re-adds the sources the skills CLI recorded there; install skills first with: just skills-add <source>",
+		);
+
+	reAddSources(settings);
 }
 
 function pathExists(path) {

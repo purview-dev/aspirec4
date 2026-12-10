@@ -564,7 +564,7 @@ public sealed class AspireC4DiagramOptions
 		Justification = "Settable for configuration binding and direct assignment in user code"
 	)]
 	public HashSet<string> ExcludedResourceTypeNames { get; set; } =
-		new(StringComparer.Ordinal) { AzureEnvironmentResourceTypeName };
+	[with(StringComparer.Ordinal), AzureEnvironmentResourceTypeName];
 
 	/// <summary>
 	/// Custom icon resolvers that are evaluated before the built-in auto-icon inference.

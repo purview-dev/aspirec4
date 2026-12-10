@@ -1,0 +1,35 @@
+<!--
+	A standalone ER-diagram AppHost: it calls AddAspireC4EntityFramework() and never AddAspireC4(), so
+	ErdOnlyHostTests can prove the ER diagram runs with no LikeC4 architecture diagram, no LikeC4 server and
+	no .c4 model.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<!--
+			Single-target, like the other AppHosts: an Aspire AppHost is a runnable project started with
+			`dotnet run`, which cannot choose a target framework for it.
+		-->
+		<TargetFramework>net10.0</TargetFramework>
+		<AspireUseCliBundle>true</AspireUseCliBundle>
+		<NoWarn>$(NoWarn);CA2234;</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Aspire.Hosting.AppHost" />
+		<PackageReference Include="Aspire.Hosting.Dotnet" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Brings in AspireC4.Hosting, which registers AddAspireC4EntityFramework(). -->
+		<ProjectReference Include="..\EntityFrameworkCore\EntityFrameworkCore.csproj" IsAspireProjectResource="false" />
+		<!--
+			Build-order edge only: the resource itself is added by path with AddDotnetProject. It is kept
+			so building this AppHost also builds the service, whose output the ER diagram reads at startup.
+		-->
+		<ProjectReference
+			Include="..\TestAppHost.DataService\TestAppHost.DataService.csproj"
+			ReferenceOutputAssembly="false"
+			IsAspireProjectResource="false"
+		/>
+	</ItemGroup>
+</Project>

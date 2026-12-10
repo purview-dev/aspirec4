@@ -2,7 +2,8 @@
 name: purview-aspirec4-entityframework
 description: >-
   Use when generating an Entity Framework Core ER diagram from an Aspire AppHost with AspireC4 -
-  installing AspireC4.Hosting.EntityFrameworkCore, calling WithEntityFrameworkDiagram, how the model is
+  installing AspireC4.Hosting.EntityFrameworkCore, calling WithEntityFrameworkDiagram (beside the
+  architecture diagram) or AddAspireC4EntityFramework (on its own), how the model is
   discovered (assembly metadata, an analyzer descriptor, or the opt-in build-time dump), filtering and
   excluding DbContexts, domain types (Purview [Scalar] and [ValueObject] value objects, owned and JSON
   types, enums and C# unions) and the DomainTypeDisplay option, relationships through value-object keys,
@@ -21,15 +22,15 @@ metadata:
 diagram built from your Entity Framework Core `DbContext` types, linked from each contributing project in
 the dashboard and on its element in the architecture diagram.
 
-It is **additive and optional**. `AddAspireC4()` is always the base, and `WithEntityFrameworkDiagram()` is
-an extension on the `IResourceBuilder<AspireC4Resource>` it returns, so the architecture diagram is always
-present — run one diagram or both, but never the ER diagram alone.
+It is **optional**, and can stand alone. Add it beside the architecture diagram with
+`AddAspireC4().WithEntityFrameworkDiagram()`, or run it on its own with `AddAspireC4EntityFramework()` — no
+architecture diagram, no LikeC4 server, no `.c4` model. The two entry points are alternatives, never both.
 
 ## Requirements and target frameworks
 
 | Package | Target frameworks | Shipped as | Needs |
 | --- | --- | --- | --- |
-| `AspireC4.Hosting.EntityFrameworkCore` | `net10.0`, `net11.0` | `lib/net10.0/` and `lib/net11.0/` libraries | an Aspire 13.6.5+ AppHost built with the .NET 11 SDK |
+| `AspireC4.Hosting.EntityFrameworkCore` | `net10.0`, `net11.0` | `lib/net10.0/` and `lib/net11.0/` libraries | an Aspire 17+ AppHost built with the .NET 11 SDK |
 | `AspireC4.EntityFrameworkCore` | `netstandard2.0` | analyzer-only under `analyzers/dotnet/cs/`; adds no runtime assembly | the **.NET 11 SDK** in the project it is added to |
 | `AspireC4.EntityFrameworkCore.ModelDump` | `net10.0` | build-time tool under `tools/`, invoked by MSBuild | a .NET 10 or later runtime on the build machine; it rolls forward to the latest major, so the .NET 11 SDK alone is enough |
 
@@ -39,7 +40,7 @@ framework, and `net11.0` serves a host on the current release. .NET 8 and .NET 9
 Both optional packages fail **quietly**, and the diagram just loses fidelity, so check these first when
 a context shows `Approximate` unexpectedly:
 
-- **Analyzer on an older compiler.** It runs inside the compiler and is built against Roslyn 5.9, so a
+- **Analyzer on an older compiler.** It runs inside the compiler and is built against Roslyn 5.12, so a
   .NET 10 SDK reports `CS9057` and skips it. The target framework is irrelevant. No descriptor is
   emitted, and the context falls back to the metadata read.
 - **Dump tool that could not run.** It runs as `dotnet <tool>.dll` with `RollForward=LatestMajor`, so

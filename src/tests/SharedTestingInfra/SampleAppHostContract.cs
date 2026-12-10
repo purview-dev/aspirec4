@@ -4,14 +4,14 @@ using System.Text.RegularExpressions;
 namespace Aspire.Hosting.AspireC4;
 
 /// <summary>
-/// The architecture every sample AppHost must draw: the C# <c>TestAppHost</c> on Aspire 17, its Aspire 13
-/// twin, and the TypeScript, Go and Python samples under <c>samples/</c>.
+/// The architecture every sample AppHost must draw: the C# <c>TestAppHost</c>, and the TypeScript, Go and
+/// Python samples under <c>samples/</c>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// One definition, asserted against each AppHost's generated <c>model.gen.c4</c>: the C# AppHosts through
-/// <c>SampleAppHostContractTests</c> in the integration suites, and the polyglot samples through
-/// <c>AspireC4.AppHosts.IntegrationTests</c>. It is what keeps the five samples, and the AspireC4 API
+/// One definition, asserted against each AppHost's generated <c>model.gen.c4</c>: the C# AppHost through
+/// <c>SampleAppHostContractTests</c> in the integration suite, and the polyglot samples through
+/// <c>AspireC4.AppHosts.IntegrationTests</c>. It is what keeps the four samples, and the AspireC4 API
 /// they call, consistent: a sample that drifts, or a binding that cannot express a call, fails here.
 /// </para>
 /// <para>
@@ -318,9 +318,9 @@ public sealed partial class GeneratedLikeC4Model
 	{
 		ArgumentNullException.ThrowIfNull(modelDsl);
 
-		Dictionary<string, Element> elements = new(StringComparer.Ordinal);
+		Dictionary<string, Element> elements = [with(StringComparer.Ordinal)];
 		HashSet<Relationship> relationships = [];
-		Dictionary<string, IReadOnlyList<string>> groups = new(StringComparer.Ordinal);
+		Dictionary<string, IReadOnlyList<string>> groups = [with(StringComparer.Ordinal)];
 
 		// Body lines belong to the element most recently opened; a relationship or a view ends it. The
 		// generator writes one property per line, which is all this relies on.

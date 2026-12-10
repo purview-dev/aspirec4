@@ -64,14 +64,19 @@ static class AspireC4DiagramGrouping
 			.AddResource(group)
 			.ExcludeFromLikeC4()
 			.ExcludeFromManifest()
+			// Aspire 17's human-readable type label: the group row reads "AspireC4 diagrams" rather
+			// than the raw resource type.
+			.WithResourceTypeDisplayName("AspireC4 diagrams")
 			// Nothing runs behind this row, so it has to publish its own state or the dashboard leaves
-			// it Unknown forever — the same reason the ER diagram resource seeds one.
+			// it Unknown forever. It seeds Starting and the lifecycle hook immediately replaces it with
+			// the aggregate of its children's states — a fixed Running would claim the diagrams were up
+			// while one of them was still stopped or had failed.
 			.WithInitialState(
 				new CustomResourceSnapshot
 				{
 					ResourceType = GroupResourceType,
 					IsHidden = false,
-					State = KnownResourceStates.Running,
+					State = KnownResourceStates.Starting,
 					Properties = [],
 				}
 			);

@@ -49,12 +49,11 @@ SDK's set needs no manifest edit.
 | `src/src/EntityFrameworkCore/` | AppHost-side EF Core → d2 ER diagram library (`AspireC4.Hosting.EntityFrameworkCore`): descriptor and metadata readers, d2 model builder, d2 DSL generator, sidecar resources, lifecycle hook |
 | `src/src/EntityFrameworkCore.Analyzers/` | Roslyn `netstandard2.0` generator packed as the analyzer-only `AspireC4.EntityFrameworkCore` package, referenced by *service* projects |
 | `src/src/TestAppHost/` | C# sample AppHost (Aspire 17) used by integration tests and manual runs |
-| `src/src/TestAppHost.Aspire13/` | The same AppHost on Aspire 13.6.5, compiled from `TestAppHost`'s sources with `ASPIRE13` |
+| `src/src/TestAppHost.ErdOnly/` | C# AppHost (Aspire 17) that runs the **standalone ER diagram** (`AddAspireC4EntityFramework()`, no `AddAspireC4()`); asserted end to end by `ErdOnlyHostTests` in `AspireC4.IntegrationTests` |
 | `src/src/TestAppHost.SimpleData/` | Sample EF Core model: one `DbContext`, convention-only configuration |
 | `src/src/TestAppHost.ComplexData/` | Sample EF Core model: three `DbContext` types, schemas, composite keys, self-references, attribute + fluent configuration |
 | `src/tests/AspireC4.UnitTests/` | Unit tests (model builder, DSL generator, options, lifecycle — no Docker) |
 | `src/tests/AspireC4.IntegrationTests/` | Aspire lifecycle tests (requires Docker, pulls `ghcr.io/likec4/likec4`) |
-| `src/tests/AspireC4.Aspire13.IntegrationTests/` | The same suite against `TestAppHost.Aspire13`; no sources of its own |
 | `src/tests/SourceGenerators.UnitTests/` | Source-generator tests (TUnit + `Purview.SourceGeneratorFramework.Testing.TUnit`) |
 | `src/tests/EntityFrameworkCore.UnitTests/` | d2 model builder, d2 DSL generator and descriptor loader tests (no Docker) |
 | `src/tests/EntityFrameworkCore.Analyzers.UnitTests/` | EF model generator tests, plus the generator→assembly→AppHost round-trip test |
@@ -105,22 +104,17 @@ above stays where it is: something outside the wiki links to it.
 Two consumer-facing floors come from `Directory.Packages.props`, and changing either is a breaking
 change that updates `Requirements.md` in the same commit:
 
-- `AspireVersion` — the `Aspire.Hosting` version the libraries declare, and so the **Aspire minimum**
-  (13.6.5 today). Repeated in the AppHost snippets listed under "Keeping this page true" in
-  `Requirements.md`. Both Aspire lines are supported and tested end to end on every `just test`:
-  - **17:** `TestAppHost` and `AspireC4.IntegrationTests` set `UseAspireAppHostVersion=true`, which pins
-    `Aspire.Hosting` to `AspireAppHostVersion` (17.0.0) instead of the floor.
-  - **13:** `TestAppHost.Aspire13` (`Aspire.AppHost.Sdk/13.6.5`) and `AspireC4.Aspire13.IntegrationTests`
-    have **no sources of their own**: they compile `TestAppHost`'s and `AspireC4.IntegrationTests`'s
-    with `ASPIRE13` defined, and override `AspireAppHostVersion` and `PurviewContainersAspireVersion`
-    back to the 13 builds. Add sample code and tests to the 17 projects; use `#if ASPIRE13` only where
-    an API differs (`SampleDataWiring.cs` is the one place today).
+- `AspireAppHostVersion` — the `Aspire.Hosting` version the libraries declare, and so the **Aspire
+  minimum** (17.0.1 today). It is the only Aspire line: `Aspire.Hosting` is pinned to it everywhere, the
+  sample AppHosts and every test resolve it, and the polyglot samples are validated against it. Aspire 13
+  is out of support and is not built or tested. Repeated in the AppHost snippets listed under "Keeping
+  this page true" in `Requirements.md`.
   - `AppHostRunLock` lets one sample AppHost run at a time across test processes: two at once
     overloaded Docker and failed both suites.
 
-  Keep the libraries off any API the floor lacks or a later line removed; check with
-  `dnx dotnet-inspect -y -- diff --package Aspire.Hosting@<floor>..<latest> --breaking`.
-- `RoslynCompilerVersion` — the compiler both shipped generators are built against (5.9.0), which is why
+  Keep the libraries off any API a later line removed; check with
+  `dnx dotnet-inspect -y -- diff --package Aspire.Hosting@<current>..<latest> --breaking`.
+- `RoslynCompilerVersion` — the compiler both shipped generators are built against (5.12.0), which is why
   consumers must **build with the .NET 11 SDK** even when the AppHost targets `net10.0`. An older
   compiler reports `CS9057` and skips the generator silently.
 
@@ -180,7 +174,7 @@ just build            # Build src/AspireC4.slnx. Default configuration is Debug 
 just build_configuration=Release build   # Build in Release
 just test             # Run all tests (unit + integration) via the solution
 just test-unit        # Unit tests only
-just test-integration # Integration tests only: both Aspire lines, then the polyglot AppHosts (Docker required)
+just test-integration # Integration tests only: the C# AppHosts, then the polyglot AppHosts (Docker required)
 just lint-check       # CSharpier check (formatting). NOTE: recipe is lint-check, not "lintcheck"
 just lint-fix         # CSharpier auto-fix. NOTE: recipe is lint-fix, not "lintfix"
 just pack             # Pack NuGet artifacts into artifacts/nuget/ (artifacts_folder)
@@ -190,7 +184,9 @@ just pack             # Pack NuGet artifacts into artifacts/nuget/ (artifacts_fo
 
 The CI/CD pipeline is driven by the `Purview.Build` tool (`pipeline-*` recipes). GitHub workflows are:
 
-- `.github/workflows/pr.yml` — PR build + test against `main`, plus the `apphosts.yml` and `erd.yml` gates.
+- `.github/workflows/pr.yml` — PR build + pack, plus one test job per test project, against `main`, plus the `apphosts.yml` and `erd.yml` gates.
+  A final **PR checks** job `needs` all of them and fails unless every one succeeded; it is the only
+  check branch protection requires, so add new PR jobs to its `needs` rather than to the ruleset.
 - `.github/workflows/release.yml` — push to `main` triggers the release pipeline (`release-mode: NuGet`)
   once `apphosts.yml`, `erd.yml` and `e2e-cli.yml` pass.
 - `.github/workflows/apphosts.yml` — the TypeScript, Go and Python sample AppHosts against the contract.
@@ -368,15 +364,15 @@ diagnostics in that situation, but a broken project runner is still a runner pro
 
 ### Sample AppHosts: one contract
 
-Five sample AppHosts draw the same architecture: `TestAppHost` (C#, Aspire 17), `TestAppHost.Aspire13`
-(C#, 13.6.5), and `samples/typescript-app-host`, `samples/go-app-host` and `samples/python-app-host`.
+Four sample AppHosts draw the same architecture: `TestAppHost` (C#), and
+`samples/typescript-app-host`, `samples/go-app-host` and `samples/python-app-host`.
 `src/tests/SharedTestingInfra/SampleAppHostContract.cs` defines what they must draw - element ids,
 kinds and labels, the labelled relationships, tags, technology, links, metadata, groups, what must
 stay hidden, and the ER diagram's contexts and shared styling (`SampleErdStyling.WithSharedSampleStyling`
-in C#) - and every one is asserted against it: the C# ones by `SampleAppHostContractTests` in the
-integration suites, the polyglot ones by `AspireC4.AppHosts.IntegrationTests`.
+in C#) - and every one is asserted against it: the C# one by `SampleAppHostContractTests` in the
+integration suite, the polyglot ones by `AspireC4.AppHosts.IntegrationTests`.
 
-- **Change all five together.** A new resource or relationship in one sample goes into every sample
+- **Change all four together.** A new resource or relationship in one sample goes into every sample
   and the contract in the same change. The polyglot samples call the same AspireC4 API in their own
   spelling (`WithLink`/`withLink`/`with_link`); if a binding cannot express a call, fix the export
   rather than letting the samples drift.
@@ -498,7 +494,7 @@ When writing or validating `.c4`/`.likec4` files, load the `likec4-dsl` skill
 
 ## Release process
 
-- Version source of truth: `package.json` `version` (e.g. `13.6.5`). A push to `main` runs
+- Version source of truth: `package.json` `version` (e.g. the current release). A push to `main` runs
   `.github/workflows/release.yml`, which calls the `purview-dev/build/actions/purview-release` composite action
   with `release-mode: NuGet` (the action rather than the reusable workflow, because nuget.org Trusted Publishing
   matches the caller's own workflow file). It reads and validates the version, builds, tests, packs, **publishes
