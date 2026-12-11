@@ -259,16 +259,12 @@ public static class AspireC4DistributedApplicationBuilderExtensions
 
 				if (diagOpts.Value.DisableHMR)
 					context.Args.Add("--no-react-hmr");
-
-				if (!diagOpts.Value.IncludeAspireC4InternalResource)
-				{
-					// Exclude the sidecar from the architecture diagram — it is tooling, not a system element.
-					// Set a stable DSL identifier equal to the base name so that the element, when explicitly
-					// included by a consumer (e.g. via ConfigureTestHost), is always emitted as "aspirec4"
-					// regardless of the "-server" suffix on the Aspire resource name.
-					context.Resource.Annotations.Add(new ExcludeFromLikeC4Annotation());
-				}
 			})
+			// A stable DSL identifier equal to the base name, so the sidecar — when a consumer opts into
+			// seeing it with IncludeAspireC4InternalResource — is always emitted as "aspirec4" regardless
+			// of the "-server" suffix on the Aspire resource name. Its exclusion is applied by
+			// AspireC4LifecycleHook before the first write: this callback only runs when the container
+			// starts, which is later, and not at all on publish.
 			.WithAnnotation(new LikeC4DSLIdAnnotation(name))
 			.ExcludeFromManifest();
 		return serverBuilder;

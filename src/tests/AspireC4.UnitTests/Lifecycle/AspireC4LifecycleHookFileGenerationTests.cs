@@ -11,7 +11,7 @@ namespace Aspire.Hosting.AspireC4.Lifecycle;
 /// Kept apart from <see cref="AspireC4LifecycleHookTests"/>, which is already at the analyzers' class-coupling
 /// limit.
 /// </remarks>
-public sealed class AspireC4LifecycleHookFileGenerationTests
+public sealed partial class AspireC4LifecycleHookFileGenerationTests
 {
 	[Test]
 	public async Task WriteC4FileAsync_WithAMissingAdditionalDSLFile_ReportsIt(CancellationToken cancellationToken)

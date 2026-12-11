@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using Aspire.Hosting.AspireC4.ApplicationModel;
+using Aspire.Hosting.AspireC4.LikeC4.Annotations;
 using Aspire.Hosting.AspireC4.LikeC4.Runtime;
 using Aspire.Hosting.Eventing;
 using Aspire.Hosting.Lifecycle;
@@ -82,6 +83,11 @@ sealed partial class AspireC4LifecycleHook(
 				_diagramResource = aspirec4Resource;
 				var serverResource = aspirec4Resource?.InnerResource as LikeC4ServerResource;
 				var localServerResource = aspirec4Resource?.InnerResource as LikeC4LocalServerResource;
+
+				// The sidecar is diagram tooling, not architecture. Recorded here — before the first write
+				// and before the publish branch below — because the callbacks that used to add it only run
+				// when a container or CLI process starts: after this write, and never on publish.
+				ExcludeSidecarFromModel(aspirec4Resource?.InnerResource, options.Value.IncludeAspireC4InternalResource);
 
 				if (executionContext.IsPublishMode)
 				{
@@ -206,5 +212,36 @@ sealed partial class AspireC4LifecycleHook(
 		);
 
 		return Task.CompletedTask;
+	}
+
+	/// <summary>
+	/// Keeps the LikeC4 sidecar out of the generated model unless the consumer asked to see it.
+	/// </summary>
+	/// <remarks>
+	/// Applied when the application starts rather than when the diagram is added, because
+	/// <see cref="AspireC4DiagramOptions.IncludeAspireC4InternalResource"/> can be turned on through
+	/// configuration, which is only visible once the options are resolved. It has to run before the
+	/// first model is written: a callback on the container's or CLI's arguments runs at process start,
+	/// which is later than that write and does not happen at all on publish.
+	/// </remarks>
+	/// <param name="sidecar">
+	/// The inner server resource — the container, or the local CLI that replaced it.
+	/// </param>
+	/// <param name="includeInternalResource">
+	/// The resolved <see cref="AspireC4DiagramOptions.IncludeAspireC4InternalResource"/>.
+	/// </param>
+	internal static void ExcludeSidecarFromModel(IResource? sidecar, bool includeInternalResource)
+	{
+		if (sidecar is null || includeInternalResource)
+		{
+			return;
+		}
+
+		if (sidecar.Annotations.OfType<ExcludeFromLikeC4Annotation>().Any())
+		{
+			return;
+		}
+
+		sidecar.Annotations.Add(new ExcludeFromLikeC4Annotation());
 	}
 }

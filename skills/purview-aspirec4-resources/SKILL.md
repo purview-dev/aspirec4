@@ -157,6 +157,10 @@ A resource is excluded when its runtime type **is, or derives from**, any type i
 by-name form also matches an `internal` type, for example Aspire 17's
 `Aspire.Hosting.ApplicationModel.ProjectRebuilderResource` (the `<project>-rebuilder` children).
 
+The set is evaluated against the whole resource graph each time the diagram is generated, not when
+`AddAspireC4()` runs, so a resource added after the AspireC4 resource is excluded exactly like one added
+before it.
+
 A resource AspireC4 did not get a builder for, and whose type is too general to exclude, is excluded
 by name. Aspire 17's `__dotnet-project-build` is a plain `ExecutableResource`, for example. Do this
 after the last resource has been added:

@@ -181,6 +181,23 @@ builder.AddAspireC4(options => options.WithHMRDisabled());
 
 The LikeC4 sidecar is excluded automatically. Set `WithIncludeAspireC4InternalResource(true)` in the options callback if you want to inspect it.
 
+### Exclude resource types
+
+`ParameterResource` — passwords and secrets added with `AddParameter()`/`WithParameter()` — is excluded
+already. Add or remove types in the options callback:
+
+```csharp
+builder.AddAspireC4(options => options
+    .WithExcludedResourceType<SomeInternalResource>()
+    .WithoutExcludedResourceType<ParameterResource>());
+```
+
+A resource is excluded when its runtime type is, or derives from, an excluded type. The set is evaluated
+against the whole resource graph on every generation, so it does not matter whether a resource is added
+before or after `AddAspireC4()`. TypeScript, Go and Python AppHosts exclude by full type name
+(`withExcludedResourceType("Acme.Hosting.InternalResource")`). See
+[Customizing Resources](https://purview.dev/docs/aspirec4/configuration/customizing-resources/#type-based-exclusion).
+
 ### Automatic metadata
 
 Every element carries `aspire-name` and `aspire-type` metadata. It also records where the resource comes
