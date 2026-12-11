@@ -105,6 +105,10 @@ builder.AddAspireC4(options => options
 
 A resource is excluded when its runtime type is the same as, or a subclass of, any type in the set.
 
+The set is evaluated against the whole application model every time the diagram is generated — not when
+`AddAspireC4()` runs — so registration order makes no difference: a resource added after the AspireC4
+resource is excluded exactly like one added before it.
+
 Types can also be named by their full type name, which is the form a TypeScript, Go or Python AppHost
 uses (their bindings cannot pass a C# type argument), and works for a type from a package the AppHost
 does not reference. Aspire's Azure provisioning environment is excluded this way by default: it is
