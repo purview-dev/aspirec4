@@ -124,20 +124,14 @@ public static class AspireC4ResourceExtensions
 					context.Args.Add($"{hmrPort}");
 				}
 
-				if (!diagOpts.Value.IncludeAspireC4InternalResource)
-				{
-					// Exclude from the diagram and manifest. Set a stable DSL identifier so that,
-					// if a consumer explicitly includes this resource (e.g. via ConfigureTestHost),
-					// it is emitted as "aspirec4" — the same name as the Docker-container variant.
-					// We don't have access to the extensions here, so needed to do this manually.
-					context.Resource.Annotations.Add(new ExcludeFromLikeC4Annotation());
-				}
-
 				return Task.CompletedTask;
 			})
 			.WithHttpEndpoint(name: AspireC4Resource.HttpEndpointName, targetPort: AspireC4Resource.DefaultPort)
 			.WithHttpEndpoint(name: AspireC4Resource.HMREndpointName, targetPort: AspireC4Resource.DefaultHMRPort)
 			.WithHttpHealthCheck("/", statusCode: 200, endpointName: AspireC4Resource.HttpEndpointName)
+			// A stable DSL identifier so the CLI is emitted as "aspirec4" — the same name as the
+			// container variant. Its exclusion is applied by AspireC4LifecycleHook before the first
+			// write, which this callback cannot do: it only runs when the process starts.
 			.WithAnnotation(new LikeC4DSLIdAnnotation(aspirec4.BaseName))
 			.ExcludeFromManifest()
 			.WithInitialState(
