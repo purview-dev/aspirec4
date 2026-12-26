@@ -11,8 +11,8 @@
 			there is a single version: the shipped libraries declare it and every AppHost, test and sample
 			resolves it. It is the single source of truth the polyglot samples are validated against.
 		-->
-		<AspireAppHostVersion>17.0.1</AspireAppHostVersion>
-		<PurviewContainersVersion>1.0.0-prerelease.14</PurviewContainersVersion>
+		<AspireAppHostVersion>17.0.2</AspireAppHostVersion>
+		<PurviewContainersVersion>1.0.0-prerelease.15</PurviewContainersVersion>
 	</PropertyGroup>
 
 	<ItemGroup>
@@ -26,6 +26,11 @@
 		<PackageVersion Include="Aspire.Hosting.JavaScript" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.Azure.PostgreSQL" Version="$(AspireAppHostVersion)" />
 		<PackageVersion Include="Aspire.Hosting.Azure.Redis" Version="$(AspireAppHostVersion)" />
+		<!--
+			Transitive through Aspire.Hosting $(AspireAppHostVersion) and KubernetesClient 19.0.2.
+			Pinned to the first release patching GHSA-r5w3-c3gf-w53h (YamlDotNet < 18.1.2).
+		-->
+		<PackageVersion Include="YamlDotNet" Version="18.1.2" />
 		<PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynCompilerVersion)" />
 		<PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="$(RoslynAnalyzersVersion)" />
