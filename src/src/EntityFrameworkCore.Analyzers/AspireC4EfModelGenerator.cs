@@ -104,7 +104,7 @@ public sealed class AspireC4EfModelGenerator : IIncrementalGenerator
 			result.TypeName,
 			WriteContextJson(result),
 			new EquatableArray<EfDiagnosticInfo>([
-				.. result.Diagnostics.Select(d => new EfDiagnosticInfo(d.Descriptor.Id, d.Argument, null, 0, 0)),
+				.. result.Diagnostics.Select(d => EfDiagnosticInfo.Create(d.Descriptor, d.Argument, d.Location)),
 			])
 		);
 	}
@@ -155,7 +155,7 @@ public sealed class AspireC4EfModelGenerator : IIncrementalGenerator
 
 			if (descriptor is not null)
 			{
-				ctx.ReportDiagnostic(Diagnostic.Create(descriptor, Location.None, diagnostic.Argument));
+				ctx.ReportDiagnostic(diagnostic.ToDiagnostic(descriptor));
 			}
 		}
 

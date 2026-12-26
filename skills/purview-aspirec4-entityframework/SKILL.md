@@ -80,7 +80,7 @@ Every project resource is scanned, and each context is recovered from the best s
 | Source | When | Fidelity |
 | --- | --- | --- |
 | **Dump** | the project, or one it references, references `AspireC4.EntityFrameworkCore.ModelDump` | the real EF model |
-| **Descriptor** | the project references `AspireC4.EntityFrameworkCore` | includes fluent configuration |
+| **Descriptor** | the project references `AspireC4.EntityFrameworkCore` | includes fluent configuration, source-declared helpers and same-assembly `IEntityTypeConfiguration<T>` classes |
 | **Metadata** | otherwise | conventions and data annotations only |
 
 The metadata reader opens the assembly with a reflection-only load context, so no code runs. It cannot

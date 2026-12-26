@@ -703,9 +703,11 @@ match for the migrated schema.
 
 **Also recovered from a descriptor** (analyzer-referenced projects):
 
-- Fluent configuration in `OnModelCreating`: `HasDefaultSchema`, `ToTable`, `HasKey`, `Ignore`,
-  `HasIndex(...).IsUnique()`, and `Property(...)` with `HasColumnName`, `HasColumnType`,
-  `HasMaxLength`, `IsRequired`, `HasComment`.
+- Fluent configuration in `OnModelCreating`: direct calls, source-declared helper methods (including
+  generic helpers and local builder variables), and same-assembly `IEntityTypeConfiguration<T>` classes
+  applied through `ApplyConfigurationsFromAssembly` or `ApplyConfiguration` — `HasDefaultSchema`,
+  `ToTable`, `HasKey`, `Ignore`, `HasIndex(...).IsUnique()`, and `Property(...)` with `HasColumnName`,
+  `HasColumnType`, `HasMaxLength`, `IsRequired`, `HasComment`.
 - Column comments, from `[Comment]` or `HasComment`.
 
 **Derived in both cases:**
@@ -727,10 +729,13 @@ model dump sees the first and the last. Relationships that
 cross a `DbContext` boundary are deliberately not drawn — EF models a relationship inside one context,
 so an edge across that boundary would be invented rather than observed.
 
-Configuration applied indirectly — most notably `ApplyConfigurationsFromAssembly` — cannot be seen by
-static analysis and is reported as `ASPIREC4010`. Store types are generic (`int`, `varchar`, `guid`, …)
-rather than provider-specific, since the provider is not knowable at compile time; an explicit
-`[Column(TypeName = "...")]` or `HasColumnType("...")` always wins.
+Configuration whose source is unavailable — a helper from a referenced package,
+`ApplyConfigurationsFromAssembly` targeting a referenced assembly or using a non-null predicate filter,
+or a configuration class whose `Configure` body is metadata-only — is reported as `ASPIREC4010`. An
+entity that appears keyless while configuration is incomplete is not separately reported as
+`ASPIREC4009`, because the unseen configuration may supply its key. Store types are generic (`int`,
+`varchar`, `guid`, …) rather than provider-specific, since the provider is not knowable at compile time;
+an explicit `[Column(TypeName = "...")]` or `HasColumnType("...")` always wins.
 
 ### Local CLI instead of a container
 

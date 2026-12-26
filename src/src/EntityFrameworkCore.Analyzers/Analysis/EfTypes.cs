@@ -22,6 +22,14 @@ static class EfTypes
 	/// <summary>The method whose body carries fluent model configuration.</summary>
 	public const string OnModelCreating = "OnModelCreating";
 
+	/// <summary>The EF Core builder type that discovers entities, matched by simple name.</summary>
+	public const string EntityTypeBuilder = "EntityTypeBuilder";
+
+	/// <summary>
+	/// The arity-qualified metadata name of EF Core's per-entity configuration interface.
+	/// </summary>
+	public const string EntityTypeConfigurationMetadataName = "IEntityTypeConfiguration`1";
+
 	/// <summary>Attribute names, matched with and without the <c>Attribute</c> suffix.</summary>
 	public static class Attributes
 	{

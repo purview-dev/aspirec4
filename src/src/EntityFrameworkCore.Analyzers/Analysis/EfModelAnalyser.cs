@@ -16,7 +16,7 @@ static class EfModelAnalyser
 		string TypeName,
 		string? DefaultSchema,
 		List<TableShape> Tables,
-		List<(DiagnosticDescriptor Descriptor, string Argument)> Diagnostics
+		List<(DiagnosticDescriptor Descriptor, string Argument, Location? Location)> Diagnostics
 	);
 
 	/// <summary>Analyses a single <c>DbContext</c> type.</summary>
@@ -27,7 +27,7 @@ static class EfModelAnalyser
 	)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
-		List<(DiagnosticDescriptor, string)> diagnostics = [];
+		List<(DiagnosticDescriptor, string, Location?)> diagnostics = [];
 
 		var fluent = ReadFluentConfiguration(context, semanticModel, diagnostics, cancellationToken);
 
@@ -63,7 +63,9 @@ static class EfModelAnalyser
 
 		if (tables.Count == 0)
 		{
-			diagnostics.Add((DiagnosticLibrary.NoEntityTypesDiscovered, context.Name));
+			diagnostics.Add(
+				(DiagnosticLibrary.NoEntityTypesDiscovered, context.Name, context.Locations.FirstOrDefault())
+			);
 		}
 
 		ApplyPrincipalSideRelationships(tableByEntity);
@@ -103,7 +105,7 @@ static class EfModelAnalyser
 	static FluentConfiguration ReadFluentConfiguration(
 		INamedTypeSymbol context,
 		SemanticModel semanticModel,
-		List<(DiagnosticDescriptor, string)> diagnostics,
+		List<(DiagnosticDescriptor, string, Location?)> diagnostics,
 		CancellationToken cancellationToken
 	)
 	{
@@ -129,9 +131,9 @@ static class EfModelAnalyser
 					: semanticModel.Compilation.GetSemanticModel(method.SyntaxTree);
 			var fluent = FluentConfiguration.Read(method, model, cancellationToken);
 
-			foreach (var (description, _) in fluent.Uninterpretable)
+			foreach (var (description, location) in fluent.Uninterpretable)
 			{
-				diagnostics.Add((DiagnosticLibrary.UninterpretableConfiguration, description));
+				diagnostics.Add((DiagnosticLibrary.UninterpretableConfiguration, description, location));
 			}
 
 			return fluent;
@@ -171,7 +173,7 @@ static class EfModelAnalyser
 		string defaultName,
 		FluentConfiguration fluent,
 		Dictionary<INamedTypeSymbol, string> entities,
-		List<(DiagnosticDescriptor, string)> diagnostics,
+		List<(DiagnosticDescriptor, string, Location?)> diagnostics,
 		CancellationToken cancellationToken
 	)
 	{
@@ -274,9 +276,9 @@ static class EfModelAnalyser
 		ApplyPrimaryKeys(entity, table, config);
 		ApplyForeignKeys(entity, table, navigations, entities);
 
-		if (!table.Columns.Any(c => c.IsPrimaryKey))
+		if (!table.Columns.Any(c => c.IsPrimaryKey) && !fluent.HasUninterpretableConfiguration)
 		{
-			diagnostics.Add((DiagnosticLibrary.NoPrimaryKeyDiscovered, entity.Name));
+			diagnostics.Add((DiagnosticLibrary.NoPrimaryKeyDiscovered, entity.Name, entity.Locations.FirstOrDefault()));
 		}
 
 		// A join table carries no data of its own: every key column is also a foreign key, and a

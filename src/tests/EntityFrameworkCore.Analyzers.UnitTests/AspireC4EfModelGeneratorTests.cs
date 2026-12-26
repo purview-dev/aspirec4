@@ -12,16 +12,21 @@ public sealed partial class AspireC4EfModelGeneratorTests
 	static string CreateContextSource(
 		string entities = "public class User { public int Id { get; set; } public string Name { get; set; } }",
 		string sets = "public DbSet<User> Users { get; set; }",
-		string onModelCreating = ""
+		string onModelCreating = "",
+		string helpers = "",
+		string usings = ""
 	) => $$"""
 		using System;
 		using System.Collections.Generic;
 		using Microsoft.EntityFrameworkCore;
 		using TestAnnotations;
+		{{usings}}
 
 		namespace Sample;
 
 		{{entities}}
+
+		{{helpers}}
 
 		public class AppDbContext : DbContext
 		{
@@ -620,6 +625,380 @@ public sealed partial class AspireC4EfModelGeneratorTests
 
 		// Assert
 		await Assert.That(result).HasDiagnostic(DiagnosticLibrary.NoEntityTypesDiscovered);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithHelperMethodAndLocalBuilder_ResolvesCompositeKey(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			entities: "public class DraftParameter { public int DraftId { get; set; } public string Key { get; set; } }",
+			sets: "public DbSet<DraftParameter> Parameters { get; set; }",
+			onModelCreating: "DraftModelConfiguration.Configure(modelBuilder);",
+			helpers: """
+			static class DraftModelConfiguration
+			{
+				public static void Configure(ModelBuilder modelBuilder)
+				{
+					var parameters = modelBuilder.Entity<DraftParameter>();
+					parameters.ToTable("Parameters");
+					parameters.HasKey(parameter => new { parameter.DraftId, parameter.Key });
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var attribute = result
+			.CompilationResult.Compilation.Assembly.GetAttributes()
+			.Single(a => a.AttributeClass?.Name == "AspireC4EfModelAttribute");
+		var model = EfModelLoader.Parse((string)attribute.ConstructorArguments[0].Value!);
+		var table = model.Contexts[0].Tables.Single(t => t.Name == "Parameters");
+
+		// Assert
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NoPrimaryKeyDiscovered);
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+		await Assert
+			.That(table.Columns.Where(column => column.IsPrimaryKey).Select(column => column.Name))
+			.IsEquivalentTo(["DraftId", "Key"]);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithHelperAndLocalPropertyBuilder_AppliesColumnConfiguration(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "DraftModelConfiguration.Configure(modelBuilder);",
+			helpers: """
+			static class DraftModelConfiguration
+			{
+				public static void Configure(ModelBuilder modelBuilder)
+				{
+					var builder = modelBuilder.Entity<User>();
+					builder.ToTable("people");
+					var property = builder.Property(user => user.Name);
+					property.HasColumnName("full_name");
+					property.HasMaxLength(200);
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var attribute = result
+			.CompilationResult.Compilation.Assembly.GetAttributes()
+			.Single(a => a.AttributeClass?.Name == "AspireC4EfModelAttribute");
+		var model = EfModelLoader.Parse((string)attribute.ConstructorArguments[0].Value!);
+		var table = model.Contexts[0].Tables.Single(t => t.Name == "people");
+		var column = table.Columns.Single(c => c.Name == "full_name");
+
+		// Assert
+		await Assert.That(column.MaxLength).IsEqualTo(200);
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithGenericHelperUsingParameterArgument_ResolvesTableName(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "modelBuilder.ConfigureUsers<User>(\"people\");",
+			helpers: """
+			static class ModelConfigurationExtensions
+			{
+				public static void ConfigureTable<TEntity>(this EntityTypeBuilder<TEntity> builder, string tableName)
+					where TEntity : class
+				{
+					builder.ToTable(tableName);
+				}
+
+				public static void ConfigureUsers<TEntity>(this ModelBuilder modelBuilder, string tableName)
+					where TEntity : class
+				{
+					var builder = modelBuilder.Entity<TEntity>();
+					builder.ConfigureTable<TEntity>(tableName);
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var attribute = result
+			.CompilationResult.Compilation.Assembly.GetAttributes()
+			.Single(a => a.AttributeClass?.Name == "AspireC4EfModelAttribute");
+		var model = EfModelLoader.Parse((string)attribute.ConstructorArguments[0].Value!);
+
+		// Assert
+		await Assert.That(model.Contexts[0].Tables[0].Name).IsEqualTo("people");
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithGenericHelperUsingExplicitTypeArgument_ResolvesEntity(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "modelBuilder.ConfigureEntity<Order>();",
+			entities: "public interface IKeyed { string Reference { get; } } "
+				+ "public class User { public int Id { get; set; } } "
+				+ "public class Order : IKeyed { public string Reference { get; set; } }",
+			sets: "public DbSet<User> Users { get; set; } public DbSet<Order> Orders { get; set; }",
+			helpers: """
+			static class ModelConfigurationExtensions
+			{
+				public static void ConfigureEntity<TEntity>(this ModelBuilder modelBuilder)
+					where TEntity : class, IKeyed
+				{
+					var builder = modelBuilder.Entity<TEntity>();
+					builder.HasKey(entity => entity.Reference);
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+
+		// Assert
+		var descriptor = result.GetSource(DescriptorHintName)?.ToString() ?? string.Empty;
+		await Assert.That(descriptor).Contains("\\\"name\\\":\\\"Reference\\\"");
+		await Assert.That(descriptor).Contains("isPrimaryKey");
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NoPrimaryKeyDiscovered);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithApplyConfigurationsFromAssembly_DiscoversGenericBaseConfigurationClass(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			entities: "public interface IKeyed { string Reference { get; } } "
+				+ "public class User : IKeyed { public string Reference { get; set; } public string Name { get; set; } }",
+			onModelCreating: "modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserConfiguration).Assembly);",
+			helpers: """
+			public abstract class EntityConfigurationBase<TEntity> : IEntityTypeConfiguration<TEntity>
+				where TEntity : class, IKeyed
+			{
+				public void Configure(EntityTypeBuilder<TEntity> builder)
+				{
+					builder.HasKey(entity => entity.Reference);
+				}
+			}
+
+			public sealed class UserConfiguration : EntityConfigurationBase<User> { }
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var attribute = result
+			.CompilationResult.Compilation.Assembly.GetAttributes()
+			.Single(a => a.AttributeClass?.Name == "AspireC4EfModelAttribute");
+		var model = EfModelLoader.Parse((string)attribute.ConstructorArguments[0].Value!);
+		var column = model.Contexts[0].Tables.Single(t => t.Name == "Users").Columns.Single(c => c.Name == "Reference");
+
+		// Assert
+		await Assert.That(column.IsPrimaryKey).IsTrue();
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NoPrimaryKeyDiscovered);
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithExplicitApplyConfiguration_AppliesConfigurationClass(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			entities: "public class User { public int Id { get; set; } public string Name { get; set; } }",
+			onModelCreating: "modelBuilder.ApplyConfiguration(new UserConfiguration());",
+			helpers: """
+			public sealed class UserConfiguration : IEntityTypeConfiguration<User>
+			{
+				public void Configure(EntityTypeBuilder<User> builder)
+				{
+					builder.ToTable("people");
+					builder.Property(user => user.Name).HasColumnName("full_name");
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var descriptor = result.GetSource(DescriptorHintName)?.ToString() ?? string.Empty;
+
+		// Assert
+		await Assert.That(descriptor).Contains("\\\"name\\\":\\\"people\\\"");
+		await Assert.That(descriptor).Contains("\\\"name\\\":\\\"full_name\\\"");
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithApplyConfigurationsFromAssemblyPredicate_ReportsUninterpretableConfiguration(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly, type => type.Name.EndsWith(\"Configuration\"));"
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+
+		// Assert
+		await Assert.That(result).HasDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithApplyConfigurationsFromReferencedAssembly_ReportsUninterpretableConfiguration(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "modelBuilder.ApplyConfigurationsFromAssembly(typeof(string).Assembly);"
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+
+		// Assert
+		await Assert.That(result).HasDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithApplyConfigurationsFromExecutingAssembly_ScansCurrentCompilation(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "modelBuilder.ApplyConfigurationsFromAssembly(System.Reflection.Assembly.GetExecutingAssembly());",
+			helpers: """
+			public sealed class UserConfiguration : IEntityTypeConfiguration<User>
+			{
+				public void Configure(EntityTypeBuilder<User> builder)
+				{
+					builder.ToTable("people");
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var descriptor = result.GetSource(DescriptorHintName)?.ToString() ?? string.Empty;
+
+		// Assert
+		await Assert.That(descriptor).Contains("\\\"name\\\":\\\"people\\\"");
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithMutuallyRecursiveHelpers_DoesNotRecurseIndefinitely(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			onModelCreating: "First.Configuration.Configure(modelBuilder);",
+			helpers: """
+			static class First
+			{
+				public static class Configuration
+				{
+					public static void Configure(ModelBuilder modelBuilder)
+					{
+						modelBuilder.Entity<User>().ToTable("people");
+						Second.Configuration.Configure(modelBuilder);
+					}
+				}
+			}
+
+			static class Second
+			{
+				public static class Configuration
+				{
+					public static void Configure(ModelBuilder modelBuilder)
+					{
+						First.Configuration.Configure(modelBuilder);
+					}
+				}
+			}
+			"""
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+		var descriptor = result.GetSource(DescriptorHintName)?.ToString() ?? string.Empty;
+
+		// Assert
+		await Assert.That(descriptor).Contains("\\\"name\\\":\\\"people\\\"");
+		await Assert.That(result).HasDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithUninterpretableConfiguration_SuppressesNoPrimaryKeyDiagnostic(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		var source = CreateContextSource(
+			entities: "public class User { public string Name { get; set; } }",
+			onModelCreating: "modelBuilder.ApplyConfigurationsFromAssembly(typeof(string).Assembly);"
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, cancellationToken: cancellationToken);
+
+		// Assert
+		await Assert.That(result).HasDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NoPrimaryKeyDiscovered);
+	}
+
+	[Test]
+	public async Task RunGenerator_WithMetadataOnlyHelper_ReportsUninterpretableAndSuppressesNoKey(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		const string helperSource = """
+			namespace External.Package;
+
+			public static class ExternalModelBuilderExtensions
+			{
+				public static object ConfigureValues(this object builder) => builder;
+			}
+			""";
+		var reference = TestMetadata.CompileLibrary("External.Helpers", helperSource, cancellationToken);
+		AspireC4EfModelGeneratorTestOptions options = new();
+		options = options with { AdditionalReferences = options.AdditionalReferences.Add(reference) };
+		var source = CreateContextSource(
+			entities: "public class User { public string Name { get; set; } }",
+			onModelCreating: "modelBuilder.ConfigureValues();",
+			usings: "using External.Package;"
+		);
+
+		// Act
+		using var result = await GenerateAsync(source, options, cancellationToken);
+
+		// Assert
+		await Assert.That(result).HasDiagnostic(DiagnosticLibrary.UninterpretableConfiguration);
+		await Assert.That(result).DoesNotHaveDiagnostic(DiagnosticLibrary.NoPrimaryKeyDiscovered);
 	}
 
 	static int CountOccurrences(string haystack, string needle)
