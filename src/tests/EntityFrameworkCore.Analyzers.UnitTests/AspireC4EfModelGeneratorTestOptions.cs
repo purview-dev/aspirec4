@@ -36,6 +36,20 @@ public sealed record AspireC4EfModelGeneratorTestOptions : SourceGeneratorTestOp
 				public ModelBuilder HasDefaultSchema(string schema) => this;
 
 				public ModelBuilder ApplyConfigurationsFromAssembly(object assembly) => this;
+
+				public ModelBuilder ApplyConfigurationsFromAssembly(
+					object assembly,
+					Func<Type, bool> predicate
+				) => this;
+
+				public ModelBuilder ApplyConfiguration<TEntity>(
+					IEntityTypeConfiguration<TEntity> configuration
+				) where TEntity : class => this;
+			}
+
+			public interface IEntityTypeConfiguration<TEntity> where TEntity : class
+			{
+				void Configure(EntityTypeBuilder<TEntity> builder);
 			}
 
 			public class EntityTypeBuilder<T> where T : class

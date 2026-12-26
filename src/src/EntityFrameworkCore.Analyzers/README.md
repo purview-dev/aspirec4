@@ -18,7 +18,7 @@ configuration.
 
 | Read from metadata only | With this package |
 | --- | --- |
-| `DbSet<T>`, navigations, `[Key]`, `[Table]`, `[Column]`, `[Required]`, `[MaxLength]`, `[Index]`, … | All of that, **plus** `HasDefaultSchema`, `ToTable`, `HasKey`, `Ignore`, `HasIndex(...).IsUnique()`, `HasColumnName`, `HasColumnType`, `HasMaxLength`, `IsRequired`, `HasComment` |
+| `DbSet<T>`, navigations, `[Key]`, `[Table]`, `[Column]`, `[Required]`, `[MaxLength]`, `[Index]`, … | All of that, **plus** fluent `OnModelCreating` configuration — direct calls, helper methods (including generic helpers and local builder variables), and same-assembly `IEntityTypeConfiguration<T>` classes applied through `ApplyConfigurationsFromAssembly` or `ApplyConfiguration`: `HasDefaultSchema`, `ToTable`, `HasKey`, `Ignore`, `HasIndex(...).IsUnique()`, `HasColumnName`, `HasColumnType`, `HasMaxLength`, `IsRequired`, `HasComment` |
 
 Both read value objects the same way — Purview's `[Scalar<T>]`, `[Scalar(typeof(T))]` and `[Scalar("Name")]`,
 `IScalarValueObject<,>`, a bare `[ValueObject]`, `[ValueObject(EFMapping = Json)]`, EF's `[ComplexType]` and
@@ -82,11 +82,12 @@ All are `Info`. They point out where the diagram may be incomplete.
 | ID | Meaning |
 | --- | --- |
 | `ASPIREC4008` | A `DbContext` was found but no entity types could be discovered |
-| `ASPIREC4009` | An entity type has no discoverable primary key |
-| `ASPIREC4010` | Configuration could not be interpreted statically, e.g. `ApplyConfigurationsFromAssembly` |
+| `ASPIREC4009` | An entity type has no discoverable primary key; suppressed when configuration is incomplete |
+| `ASPIREC4010` | Configuration could not be interpreted statically — for example a helper from a referenced package, `ApplyConfigurationsFromAssembly` targeting a referenced assembly or using a predicate filter |
 
-Configuration applied indirectly, such as `IEntityTypeConfiguration<T>` classes loaded with
-`ApplyConfigurationsFromAssembly`, cannot be seen by a source generator. If you rely on it, use
+Configuration only a source generator cannot read — helpers from packages without source, or
+`IEntityTypeConfiguration<T>` classes in a referenced assembly — is reported as `ASPIREC4010`. If you
+rely on it, use
 [`AspireC4.EntityFrameworkCore.ModelDump`](https://www.nuget.org/packages/AspireC4.EntityFrameworkCore.ModelDump),
 which builds the real model at build time.
 

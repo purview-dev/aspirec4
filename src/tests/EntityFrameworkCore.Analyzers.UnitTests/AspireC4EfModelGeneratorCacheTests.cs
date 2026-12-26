@@ -103,6 +103,84 @@ public sealed class AspireC4EfModelGeneratorCacheTests
 	}
 
 	[Test]
+	public async Task RunGenerator_HelperConfigurationChange_ContextStagesAreModified(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		const string source = """
+			using Microsoft.EntityFrameworkCore;
+			namespace Sample;
+			public class User { public int Id { get; set; } }
+			static class AppConfiguration
+			{
+				public static void Configure(ModelBuilder modelBuilder)
+				{
+					modelBuilder.Entity<User>().ToTable("Users");
+				}
+			}
+			public class AppDbContext : DbContext
+			{
+				public DbSet<User> Users { get; set; }
+				protected override void OnModelCreating(ModelBuilder modelBuilder)
+				{
+					AppConfiguration.Configure(modelBuilder);
+				}
+			}
+			""";
+		var changedSource = source.Replace("\"Users\"", "\"People\"", StringComparison.Ordinal);
+
+		// Act
+		var result = await GenerateIncrementalAsync(
+			[new IncrementalRunInput([source]), new IncrementalRunInput([changedSource])],
+			cancellationToken: cancellationToken
+		);
+
+		// Assert
+		await Assert.That(StepReasons(result.Runs[1], "AnalyseEfContext")).Contains(StepReason.Modified);
+		await Assert.That(StepReasons(result.Runs[1], "CollectEfContexts")).Contains(StepReason.Modified);
+	}
+
+	[Test]
+	public async Task RunGenerator_ConfigurationClassChange_ContextStagesAreModified(
+		CancellationToken cancellationToken
+	)
+	{
+		// Arrange
+		const string source = """
+			using Microsoft.EntityFrameworkCore;
+			namespace Sample;
+			public class User { public int Id { get; set; } }
+			public sealed class UserConfiguration : IEntityTypeConfiguration<User>
+			{
+				public void Configure(EntityTypeBuilder<User> builder)
+				{
+					builder.ToTable("Users");
+				}
+			}
+			public class AppDbContext : DbContext
+			{
+				public DbSet<User> Users { get; set; }
+				protected override void OnModelCreating(ModelBuilder modelBuilder)
+				{
+					modelBuilder.ApplyConfigurationsFromAssembly(typeof(UserConfiguration).Assembly);
+				}
+			}
+			""";
+		var changedSource = source.Replace("\"Users\"", "\"People\"", StringComparison.Ordinal);
+
+		// Act
+		var result = await GenerateIncrementalAsync(
+			[new IncrementalRunInput([source]), new IncrementalRunInput([changedSource])],
+			cancellationToken: cancellationToken
+		);
+
+		// Assert
+		await Assert.That(StepReasons(result.Runs[1], "AnalyseEfContext")).Contains(StepReason.Modified);
+		await Assert.That(StepReasons(result.Runs[1], "CollectEfContexts")).Contains(StepReason.Modified);
+	}
+
+	[Test]
 	public async Task RunGenerator_ReorderedContextFiles_AggregateRemainsUnchanged(CancellationToken cancellationToken)
 	{
 		// Arrange
